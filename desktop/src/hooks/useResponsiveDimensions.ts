@@ -10,6 +10,7 @@ export interface ResponsiveLayoutOptions {
   isCloseModalOpen?: boolean;
   isContextMenuOpen?: boolean;
   isRemindersOpen?: boolean;
+  isUpdateBannerOpen?: boolean;
 }
 
 export interface ResponsiveDimensions {
@@ -130,6 +131,9 @@ export function calculateResponsiveDimensions(
   } else if (isQuestionOpen) {
     winW = questionWindowWidth;
     winH = questionWindowHeight;
+  } else if (options.isUpdateBannerOpen) {
+    winW = Math.max(idleWindowWidth, 320);
+    winH = Math.max(idleWindowHeight + 92, 340);
   }
 
   return {
@@ -164,6 +168,7 @@ export function useResponsiveDimensions(
   const isCloseModalOpen = Boolean(options.isCloseModalOpen);
   const isContextMenuOpen = Boolean(options.isContextMenuOpen);
   const isRemindersOpen = Boolean(options.isRemindersOpen);
+  const isUpdateBannerOpen = Boolean(options.isUpdateBannerOpen);
 
   const [dimensions, setDimensions] = useState<ResponsiveDimensions>(() => {
     const w = typeof window !== 'undefined' ? (window.screen?.width || window.innerWidth || 1920) : 1920;
@@ -176,6 +181,7 @@ export function useResponsiveDimensions(
       isCloseModalOpen,
       isContextMenuOpen,
       isRemindersOpen,
+      isUpdateBannerOpen,
     });
   });
 
@@ -190,6 +196,7 @@ export function useResponsiveDimensions(
       isCloseModalOpen,
       isContextMenuOpen,
       isRemindersOpen,
+      isUpdateBannerOpen,
     });
     setDimensions(newDims);
 
@@ -214,6 +221,7 @@ export function useResponsiveDimensions(
     isCloseModalOpen,
     isContextMenuOpen,
     isRemindersOpen,
+    isUpdateBannerOpen,
   ]);
 
   useLayoutEffect(() => {

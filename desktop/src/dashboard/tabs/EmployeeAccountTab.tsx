@@ -47,6 +47,8 @@ export const EmployeeAccountTab: React.FC = () => {
     latestVersion?: string;
     updateAvailable?: boolean;
     message?: string;
+    percent?: number | null;
+    releaseNotes?: string;
     readyToInstall?: boolean;
   } | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
@@ -75,6 +77,13 @@ export const EmployeeAccountTab: React.FC = () => {
     void loadDeviceStatus();
     if (!isDesktopApp()) return;
     let unlisten: (() => void) | null = null;
+    void invokeDesktopCommand<any>('get_update_status', undefined, undefined)
+      .then((status) => {
+        if (status && status.status && status.status !== 'idle') {
+          setUpdateInfo(status);
+        }
+      })
+      .catch(() => {});
     void listenDesktopEvent<any>('vcamp:update-status', (payload) => {
       if (payload) setUpdateInfo(payload);
     }).then((fn) => {
@@ -423,26 +432,51 @@ export const EmployeeAccountTab: React.FC = () => {
         </div>
 
         {updateInfo?.message && (
-          <div className="p-2.5 rounded-xl bg-slate-50 border border-vcamp-border text-xs flex flex-wrap items-center justify-between gap-2">
-            <span className="text-vcamp-text">{updateInfo.message}</span>
-            {updateInfo.updateAvailable && !updateInfo.readyToInstall && (
-              <button
-                type="button"
-                disabled={checkingUpdate}
-                onClick={() => void handleDownloadAndInstallUpdate()}
-                className="px-3 py-1 rounded-lg bg-vcamp-primary text-white font-semibold"
-              >
-                Download Update
-              </button>
-            )}
-            {updateInfo.readyToInstall && (
-              <button
-                type="button"
-                onClick={() => void handleRestartToInstall()}
-                className="px-3 py-1 rounded-lg bg-emerald-600 text-white font-semibold"
-              >
-                Restart &amp; Install
-              </button>
+          <div className="p-2.5 rounded-xl bg-slate-50 border border-vcamp-border text-xs space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <span className="text-vcamp-text block">{updateInfo.message}</span>
+                {updateInfo.releaseNotes && (
+                  <span className="text-[10px] text-vcamp-muted block mt-0.5">
+                    {updateInfo.releaseNotes}
+                  </span>
+                )}
+              </div>
+              {updateInfo.updateAvailable &&
+                !updateInfo.readyToInstall &&
+                updateInfo.status !== 'downloading' && (
+                  <button
+                    type="button"
+                    disabled={checkingUpdate}
+                    onClick={() => void handleDownloadAndInstallUpdate()}
+                    className="px-3 py-1 rounded-lg bg-vcamp-primary text-white font-semibold"
+                  >
+                    Download Update
+                  </button>
+                )}
+              {updateInfo.readyToInstall && (
+                <button
+                  type="button"
+                  onClick={() => void handleRestartToInstall()}
+                  className="px-3 py-1 rounded-lg bg-emerald-600 text-white font-semibold"
+                >
+                  Restart &amp; Install
+                </button>
+              )}
+            </div>
+            {updateInfo.status === 'downloading' && (
+              <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-vcamp-primary transition-all duration-200"
+                  style={{
+                    width: `${
+                      typeof updateInfo.percent === 'number'
+                        ? Math.max(0, Math.min(100, updateInfo.percent))
+                        : 30
+                    }%`,
+                  }}
+                />
+              </div>
             )}
           </div>
         )}

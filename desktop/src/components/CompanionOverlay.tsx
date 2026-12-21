@@ -8,6 +8,7 @@ import { MinimalSettingsModal } from './MinimalSettingsModal';
 import { CompanionActionPanel } from './CompanionActionPanel';
 import { CompanionSettingsPanel } from './CompanionSettingsPanel';
 import { CompanionCloseModal } from './CompanionCloseModal';
+import { DesktopUpdateStatus, UpdateBanner } from './UpdateBanner';
 
 const DashboardModal = lazy(() =>
   import('../dashboard/DashboardModal').then((m) => ({ default: m.DashboardModal }))
@@ -31,7 +32,7 @@ import {
   set_always_on_top,
   set_native_animation_paused,
 } from '../services/tauriHelpers';
-import { isDesktopApp, listenDesktopEvent } from '../services/desktopBridge';
+import { isDesktopApp, invokeDesktopCommand, listenDesktopEvent } from '../services/desktopBridge';
 import {
   MessageSquare,
   Minimize2,
@@ -99,6 +100,14 @@ export const CompanionOverlay: React.FC = () => {
   const [animState, setAnimState] = useState<AnimationControllerState>(() =>
     animationController.getState()
   );
+  const [updateStatus, setUpdateStatus] = useState<DesktopUpdateStatus | null>(null);
+  const [isUpdateDismissed, setIsUpdateDismissed] = useState(false);
+
+  const isUpdateBannerOpen = Boolean(
+    !isUpdateDismissed &&
+      updateStatus &&
+      updateStatus.readyToInstall
+  );
 
   useEffect(() => {
     return animationController.subscribe((next) => setAnimState(next));
@@ -117,6 +126,7 @@ export const CompanionOverlay: React.FC = () => {
       isCloseModalOpen,
       isContextMenuOpen: Boolean(contextMenuPos),
       isRemindersOpen,
+      isUpdateBannerOpen,
     }
   );
 
@@ -203,9 +213,25 @@ export const CompanionOverlay: React.FC = () => {
         listenDesktopEvent('vcamp:cleanup-before-exit', () => {
           cleanupResources();
         }),
+        listenDesktopEvent<DesktopUpdateStatus>('vcamp:update-status', (payload) => {
+          if (payload) {
+            setUpdateStatus(payload);
+            if (payload.readyToInstall && !payload.deferred) {
+              setIsUpdateDismissed(false);
+            }
+          }
+        }),
       ])
         .then((fns) => {
           desktopUnlistens.push(...fns);
+        })
+        .catch(() => {});
+
+      void invokeDesktopCommand<DesktopUpdateStatus>('get_update_status', undefined, undefined)
+        .then((status) => {
+          if (status && (status.readyToInstall || status.status === 'downloading')) {
+            setUpdateStatus(status);
+          }
         })
         .catch(() => {});
     }
@@ -595,6 +621,23 @@ export const CompanionOverlay: React.FC = () => {
 
       {isNativeDesktop ? (
         <div className="w-full h-full flex flex-col justify-end">
+          {isUpdateBannerOpen && updateStatus && !isDashboardOpen && (
+            <div className="pb-1.5 self-start">
+              <UpdateBanner
+                updateStatus={updateStatus}
+                onRestartAndInstall={() =>
+                  void invokeDesktopCommand('install_update', { relaunch: true })
+                }
+                onDefer={() => {
+                  setIsUpdateDismissed(true);
+                  void invokeDesktopCommand('defer_update', {
+                    version: updateStatus.latestVersion,
+                  });
+                }}
+                onDismiss={() => setIsUpdateDismissed(true)}
+              />
+            </div>
+          )}
           {renderHeader()}
           <div className="flex items-end gap-3 w-full">
             {renderRobotViewport()}

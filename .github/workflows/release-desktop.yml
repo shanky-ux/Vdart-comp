@@ -1,12 +1,6 @@
 name: Build and Release VCamp Desktop (Windows x64)
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'desktop/**'
-      - '.github/workflows/release-desktop.yml'
   workflow_dispatch:
 
 permissions:

@@ -5,6 +5,7 @@
   "description": "VCamp — VDart Workplace 3D AI Desktop Companion",
   "author": "VDart Digital",
   "main": "electron/main.cjs",
+  "vcampUpdateManifestUrl": "https://github.com/vdartacademy3/Vdart-comp/releases/latest/download/latest.json",
   "type": "module",
   "scripts": {
     "dev": "node ../scripts/node-mem-safe.mjs dev",

@@ -54,6 +54,8 @@ const ALLOWED_INVOKE_CHANNELS = new Set([
   'check_for_updates',
   'download_update',
   'install_update',
+  'get_update_status',
+  'defer_update',
   'open_logs_folder',
 ]);
 

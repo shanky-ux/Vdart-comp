@@ -21,3 +21,4 @@ backend/build/
 backend/*.db*
 release/*.exe
 release/*.msi
+release/latest.json

@@ -17,7 +17,7 @@ const {
 const fs = require('fs');
 const path = require('path');
 
-const { SafeUpdater } = require('./updater.cjs');
+const { SafeUpdater, SIX_HOURS_MS } = require('./updater.cjs');
 const {
   NativeMovementRunner,
   deleteAppData,
@@ -114,10 +114,163 @@ let mainWindow = null;
 let tray = null;
 let movementRunner = null;
 let isQuitting = false;
+let isSystemShutdown = false;
 let currentAlwaysOnTop = true;
 let dragOffset = null;
 let dragTimer = null;
 let rendererCrashCount = 0;
+let updateStartupTimer = null;
+let updateIntervalTimer = null;
+let idleRestartTimer = null;
+let isBackgroundUpdateRunning = false;
+let lastNotifiedReadyVersion = null;
+const SAFE_IDLE_RESTART_SECONDS = 180;
+
+function emitUpdateStatus(payload) {
+  if (!payload) return;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('vcamp:update-status', payload);
+  }
+}
+
+function showUpdateReadyNotification(version) {
+  if (!version || lastNotifiedReadyVersion === version) return;
+  lastNotifiedReadyVersion = version;
+  try {
+    if (Notification.isSupported()) {
+      const n = new Notification({
+        title: `VCamp Update Ready (v${version})`,
+        body: 'Verified update downloaded. Open Settings/Account or click the update prompt to restart and install.',
+        icon: resolveIconPath(),
+      });
+      n.on('click', () => showWindowAndFocus('vcamp:open-dashboard'));
+      n.show();
+    }
+  } catch {}
+}
+
+function clearAutoUpdateTimers() {
+  if (updateStartupTimer) {
+    clearTimeout(updateStartupTimer);
+    updateStartupTimer = null;
+  }
+  if (updateIntervalTimer) {
+    clearInterval(updateIntervalTimer);
+    updateIntervalTimer = null;
+  }
+  if (idleRestartTimer) {
+    clearInterval(idleRestartTimer);
+    idleRestartTimer = null;
+  }
+}
+
+function startSafeIdleAutoRestartWatcher() {
+  if (idleRestartTimer) return;
+  idleRestartTimer = setInterval(async () => {
+    if (isQuitting || isSystemShutdown) {
+      clearAutoUpdateTimers();
+      return;
+    }
+    const status = updater.getStatus();
+    if (!status.readyToInstall || !status.latestVersion) {
+      clearInterval(idleRestartTimer);
+      idleRestartTimer = null;
+      return;
+    }
+    const persisted = updater.readState();
+    if (persisted.deferredVersion === status.latestVersion) {
+      return;
+    }
+    if (!updater.canAutoInstallVersion(status.latestVersion)) {
+      clearInterval(idleRestartTimer);
+      idleRestartTimer = null;
+      return;
+    }
+    const idleSec = getSystemIdleSeconds();
+    if (idleSec >= SAFE_IDLE_RESTART_SECONDS) {
+      logger.info(`System idle (${idleSec}s >= ${SAFE_IDLE_RESTART_SECONDS}s); running safe silent update v${status.latestVersion}`);
+      clearInterval(idleRestartTimer);
+      idleRestartTimer = null;
+      await updater.installDownloadedUpdate(() => gracefulQuit(), { auto: true, relaunch: true });
+    }
+  }, 60 * 1000);
+  if (typeof idleRestartTimer.unref === 'function') {
+    idleRestartTimer.unref();
+  }
+}
+
+async function runBackgroundUpdateCycle(reason = 'scheduled') {
+  if (isBackgroundUpdateRunning || isQuitting) return updater.getStatus();
+  if (process.env.VCAMP_DISABLE_AUTO_UPDATE === '1') return updater.getStatus();
+
+  isBackgroundUpdateRunning = true;
+  try {
+    logger.info(`Checking for VCamp updates (reason=${reason})...`);
+    const check = await updater.checkForUpdates();
+    emitUpdateStatus(check);
+    rebuildTrayMenu();
+
+    if (!check.updateAvailable) {
+      return check;
+    }
+    if (check.readyToInstall) {
+      showUpdateReadyNotification(check.latestVersion);
+      startSafeIdleAutoRestartWatcher();
+      rebuildTrayMenu();
+      return check;
+    }
+
+    const dl = await updater.downloadUpdate((progress) => {
+      emitUpdateStatus({
+        status: 'downloading',
+        currentVersion: check.currentVersion,
+        latestVersion: check.latestVersion,
+        updateAvailable: true,
+        readyToInstall: false,
+        percent: progress.percent ?? 0,
+        releaseNotes: check.releaseNotes,
+        message:
+          progress.percent !== null && progress.percent !== undefined
+            ? `Downloading VCamp v${check.latestVersion} (${progress.percent}%)...`
+            : `Downloading VCamp v${check.latestVersion}...`,
+      });
+    });
+
+    const finalStatus = updater.getStatus();
+    emitUpdateStatus(finalStatus);
+    rebuildTrayMenu();
+
+    if (dl.ok && finalStatus.readyToInstall) {
+      showUpdateReadyNotification(finalStatus.latestVersion);
+      startSafeIdleAutoRestartWatcher();
+    }
+    return finalStatus;
+  } catch (err) {
+    logger.warn(`Background update cycle failed (${reason}): ${err?.message || err}`);
+    return updater.getStatus();
+  } finally {
+    isBackgroundUpdateRunning = false;
+  }
+}
+
+function scheduleAutoUpdateChecks() {
+  clearAutoUpdateTimers();
+  if (process.env.VCAMP_DISABLE_AUTO_UPDATE === '1') return;
+
+  updateStartupTimer = setTimeout(() => {
+    void runBackgroundUpdateCycle('startup');
+  }, 12 * 1000);
+  if (typeof updateStartupTimer.unref === 'function') {
+    updateStartupTimer.unref();
+  }
+
+  updateIntervalTimer = setInterval(() => {
+    void runBackgroundUpdateCycle('periodic_6h');
+  }, SIX_HOURS_MS);
+  if (typeof updateIntervalTimer.unref === 'function') {
+    updateIntervalTimer.unref();
+  }
+}
 
 function stopWindowDrag() {
   if (dragTimer) {
@@ -241,13 +394,21 @@ function rebuildTrayMenu() {
     {
       label: 'Check for Updates',
       click: async () => {
-        const res = await updater.checkForUpdates();
+        const res = await runBackgroundUpdateCycle('tray_manual');
         showWindowAndFocus();
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send('vcamp:update-status', res);
-        }
+        emitUpdateStatus(res);
       },
     },
+    ...(updater.getStatus().readyToInstall
+      ? [
+          {
+            label: `Install Update (v${updater.getStatus().latestVersion})`,
+            click: () => {
+              void updater.installDownloadedUpdate(() => gracefulQuit(), { relaunch: true });
+            },
+          },
+        ]
+      : []),
     { type: 'separator' },
     {
       label: 'Start with Windows',
@@ -439,6 +600,7 @@ function setupPowerAndSessionEvents() {
   powerMonitor.on('lock-screen', () => recordAndForward('lock'));
   powerMonitor.on('unlock-screen', () => recordAndForward('unlock'));
   powerMonitor.on('shutdown', () => {
+    isSystemShutdown = true;
     recordAndForward('shutdown');
     void gracefulQuit();
   });
@@ -723,20 +885,53 @@ function registerIpcHandlers() {
     await shell.openPath(logDir);
     return logDir;
   });
-  handle('check_for_updates', async () => updater.checkForUpdates());
-  handle('download_update', async () => {
-    return updater.downloadUpdate((progress) => {
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('vcamp:update-status', { status: 'downloading', ...progress });
-      }
-    });
+  handle('get_update_status', () => updater.getStatus());
+  handle('check_for_updates', async () => {
+    const res = await updater.checkForUpdates();
+    emitUpdateStatus(res);
+    rebuildTrayMenu();
+    return res;
   });
-  handle('install_update', () => updater.installDownloadedUpdate(() => gracefulQuit()));
+  handle('download_update', async () => {
+    const res = await updater.downloadUpdate((progress) => {
+      emitUpdateStatus({
+        status: 'downloading',
+        currentVersion: updater.getCurrentVersion(),
+        latestVersion: updater.latestManifest?.version,
+        updateAvailable: true,
+        readyToInstall: false,
+        percent: progress.percent ?? 0,
+        message:
+          progress.percent !== null && progress.percent !== undefined
+            ? `Downloading VCamp (${progress.percent}%)...`
+            : 'Downloading update...',
+      });
+    });
+    const status = updater.getStatus();
+    emitUpdateStatus(status);
+    rebuildTrayMenu();
+    if (res.ok && status.readyToInstall) {
+      showUpdateReadyNotification(status.latestVersion);
+      startSafeIdleAutoRestartWatcher();
+    }
+    return res;
+  });
+  handle('install_update', async (payload) => {
+    const relaunch = payload && typeof payload.relaunch === 'boolean' ? payload.relaunch : true;
+    return updater.installDownloadedUpdate(() => gracefulQuit(), { relaunch });
+  });
+  handle('defer_update', (payload) => {
+    const version = payload && typeof payload.version === 'string' ? payload.version.slice(0, 32) : undefined;
+    const status = updater.deferVersion(version);
+    emitUpdateStatus(status);
+    return status;
+  });
 }
 
 async function gracefulQuit() {
   if (isQuitting) return;
   isQuitting = true;
+  clearAutoUpdateTimers();
   logger.info('Shutting down VCamp...');
   try {
     movementRunner && movementRunner.stop(true);
@@ -786,6 +981,7 @@ app.whenReady().then(async () => {
   mainWindow = createMainWindow(cloudApiUrl, startMinimized);
   movementRunner = new NativeMovementRunner(() => mainWindow);
   setupTray();
+  scheduleAutoUpdateChecks();
 
   logger.info(`VCamp desktop started cleanly (cloudApi=${cloudApiUrl}, packaged=${app.isPackaged})`);
 });
