@@ -52,6 +52,11 @@ _RATE_BUCKETS: Dict[str, deque] = {}
 def enforce_rate_limit(bucket_key: str, max_requests: int = 120, window_seconds: int = 60) -> None:
     now = _time.monotonic()
     with _RATE_LOCK:
+        if len(_RATE_BUCKETS) > 2048:
+            cutoff = now - window_seconds
+            stale_keys = [k for k, q in _RATE_BUCKETS.items() if not q or q[-1] <= cutoff]
+            for k in stale_keys:
+                _RATE_BUCKETS.pop(k, None)
         dq = _RATE_BUCKETS.setdefault(bucket_key, deque())
         while dq and now - dq[0] > window_seconds:
             dq.popleft()

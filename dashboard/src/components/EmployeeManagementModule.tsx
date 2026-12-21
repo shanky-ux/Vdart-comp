@@ -316,23 +316,21 @@ export const EmployeeManagementModule: React.FC = () => {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 text-[#64748B] uppercase tracking-wider text-[10px] border-b border-slate-200">
               <tr>
-                <th className="p-3.5">Employee Name</th>
-                <th className="p-3.5">Employee ID</th>
-                <th className="p-3.5">Team</th>
-                <th className="p-3.5">Project</th>
-                <th className="p-3.5">Attendance Status</th>
-                <th className="p-3.5">Last Activity</th>
-                <th className="p-3.5 text-right">Actions</th>
+                <th className="py-3 px-2.5">Employee</th>
+                <th className="py-3 px-2 whitespace-nowrap">Employee ID</th>
+                <th className="py-3 px-2">Team & Project</th>
+                <th className="py-3 px-2 whitespace-nowrap">Attendance & Activity</th>
+                <th className="py-3 px-2.5 text-right whitespace-nowrap">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filteredEmployees.map((emp) => (
                 <tr key={emp.id} className="hover:bg-[#EAF3FF]/40 transition-colors">
-                  <td className="p-3.5">
-                    <div className="flex items-center gap-2">
+                  <td className="py-2.5 px-2.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="font-semibold text-[#172B4D]">{emp.full_name}</span>
                       <span
-                        className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase border ${
+                        className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase border whitespace-nowrap ${
                           emp.role === 'SUPER_ADMIN'
                             ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
                             : emp.role === 'ADMIN'
@@ -343,36 +341,34 @@ export const EmployeeManagementModule: React.FC = () => {
                         {emp.role}
                       </span>
                     </div>
-                    <div className="text-[11px] text-[#64748B]">
+                    <div className="text-[11px] text-[#64748B] truncate max-w-[175px]" title={`${emp.email} (@${emp.username})`}>
                       {emp.email} (@{emp.username})
                     </div>
                   </td>
-                  <td className="p-3.5">
+                  <td className="py-2.5 px-2 whitespace-nowrap">
                     {emp.employee_code ? (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#EAF3FF] text-[#1769D2] border border-[#1769D2]/20 font-mono text-[11px] font-semibold">
-                        <BadgeCheck className="w-3.5 h-3.5" />
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#EAF3FF] text-[#1769D2] border border-[#1769D2]/20 font-mono text-[11px] font-semibold whitespace-nowrap">
+                        <BadgeCheck className="w-3.5 h-3.5 shrink-0" />
                         {emp.employee_code}
                       </span>
                     ) : (
                       <span className="text-[11px] text-[#64748B] italic">Not Assigned</span>
                     )}
                   </td>
-                  <td className="p-3.5 text-[#172B4D]">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Briefcase className="w-3.5 h-3.5 text-[#64748B]" />
-                      {emp.team || '—'}
-                    </span>
+                  <td className="py-2.5 px-2 text-[#172B4D] max-w-[165px]">
+                    <div className="inline-flex items-center gap-1 truncate max-w-full font-medium" title={emp.team || undefined}>
+                      <Briefcase className="w-3 h-3 text-[#64748B] shrink-0" />
+                      <span className="truncate">{emp.team || '—'}</span>
+                    </div>
+                    <div className="mt-0.5 flex items-center gap-1 text-[11px] text-[#64748B] truncate max-w-full" title={emp.project || undefined}>
+                      <FolderKanban className="w-3 h-3 text-[#1769D2] shrink-0" />
+                      <span className="truncate">{emp.project || '—'}</span>
+                    </div>
                   </td>
-                  <td className="p-3.5 text-[#172B4D]">
-                    <span className="inline-flex items-center gap-1.5">
-                      <FolderKanban className="w-3.5 h-3.5 text-[#1769D2]" />
-                      {emp.project || '—'}
-                    </span>
-                  </td>
-                  <td className="p-3.5">
-                    <div className="flex items-center gap-1.5">
+                  <td className="py-2.5 px-2 whitespace-nowrap">
+                    <div className="flex items-center gap-1">
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${attendanceBadgeClass(
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap ${attendanceBadgeClass(
                           emp.attendance_status
                         )}`}
                       >
@@ -384,31 +380,30 @@ export const EmployeeManagementModule: React.FC = () => {
                         </span>
                       )}
                     </div>
-                  </td>
-                  <td className="p-3.5 text-[#64748B] text-[11px]">
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="w-3 h-3" />
+                    <div className="mt-1 text-[10px] text-[#64748B] inline-flex items-center gap-1">
+                      <Clock className="w-2.5 h-2.5 shrink-0" />
                       {formatLastActivity(emp.last_activity)}
-                    </span>
+                    </div>
                   </td>
-                  <td className="p-3.5 text-right whitespace-nowrap space-x-1.5">
+                  <td className="py-2.5 px-2.5 text-right whitespace-nowrap space-x-1">
                     <button
                       onClick={() => openEditModal(emp)}
-                      className="px-2.5 py-1 rounded-md bg-[#EAF3FF] hover:bg-[#1769D2] text-[#1769D2] hover:text-white text-[11px] font-medium transition-colors"
+                      className="px-2 py-1 rounded-md bg-[#EAF3FF] hover:bg-[#1769D2] text-[#1769D2] hover:text-white text-[11px] font-medium transition-colors"
                     >
                       <Pencil className="w-3 h-3 inline mr-1" />
                       Edit
                     </button>
                     <button
                       onClick={() => setResetTargetId(emp.id)}
-                      className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-[#172B4D] text-[11px] font-medium transition-colors"
+                      title="Reset Password"
+                      className="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-[#172B4D] text-[11px] font-medium transition-colors"
                     >
                       <Key className="w-3 h-3 inline mr-1 text-amber-600" />
                       Password
                     </button>
                     <button
                       onClick={() => handleToggleStatus(emp)}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors border ${
+                      className={`px-2 py-1 rounded-md text-[11px] font-medium transition-colors border ${
                         emp.is_active
                           ? 'bg-red-50 hover:bg-red-100 text-red-700 border-red-200'
                           : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
@@ -421,7 +416,7 @@ export const EmployeeManagementModule: React.FC = () => {
               ))}
               {filteredEmployees.length === 0 && !loading && (
                 <tr>
-                  <td colSpan={7} className="p-6 text-center text-[#64748B]">
+                  <td colSpan={5} className="p-6 text-center text-[#64748B]">
                     No employees matching your Employee ID, team, project, or search criteria.
                   </td>
                 </tr>

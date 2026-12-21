@@ -4,6 +4,7 @@ import {
   Bell,
   Plus,
   CheckCircle2,
+  AlertCircle,
   Trash2,
   Clock,
   Sparkles,
@@ -18,16 +19,18 @@ export const RemindersManagementModule: React.FC = () => {
   const [newDate, setNewDate] = useState('');
   const [newPriority, setNewPriority] = useState('medium');
   const [success, setSuccess] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const fetchReminders = async () => {
     setLoading(true);
+    setError(null);
     try {
       const data = await apiClient.get('/reminders');
       if (Array.isArray(data)) {
         setReminders(data);
       }
-    } catch (e) {
-      console.warn('Failed to load reminders:', e);
+    } catch (e: any) {
+      setError(e?.message || 'Failed to load reminders.');
     } finally {
       setLoading(false);
     }
@@ -40,6 +43,7 @@ export const RemindersManagementModule: React.FC = () => {
   const handleAddReminder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim()) return;
+    setError(null);
     try {
       await apiClient.post('/reminders', {
         title: newTitle.trim(),
@@ -50,30 +54,34 @@ export const RemindersManagementModule: React.FC = () => {
       setNewTitle('');
       setNewDate('');
       setShowAddModal(false);
-      fetchReminders();
+      await fetchReminders();
       setTimeout(() => setSuccess(null), 2500);
     } catch (err: any) {
-      console.error(err);
+      setError(err?.message || 'Failed to create reminder.');
     }
   };
 
   const handleToggleComplete = async (r: any) => {
+    const currentlyCompleted = Boolean(r.is_completed || r.status === 'completed');
+    setError(null);
     try {
       await apiClient.put(`/reminders/${r.id}`, {
-        is_completed: !r.is_completed,
+        is_completed: !currentlyCompleted,
+        status: !currentlyCompleted ? 'completed' : 'pending',
       });
-      fetchReminders();
-    } catch (e) {
-      console.error(e);
+      await fetchReminders();
+    } catch (err: any) {
+      setError(err?.message || 'Failed to update reminder status.');
     }
   };
 
   const handleDelete = async (id: number) => {
+    setError(null);
     try {
       await apiClient.delete(`/reminders/${id}`);
-      fetchReminders();
-    } catch (e) {
-      console.error(e);
+      await fetchReminders();
+    } catch (err: any) {
+      setError(err?.message || 'Failed to delete reminder.');
     }
   };
 
@@ -112,29 +120,40 @@ export const RemindersManagementModule: React.FC = () => {
           <span>{success}</span>
         </div>
       )}
+      {error && (
+        <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
+          <span>{error}</span>
+        </div>
+      )}
 
       <div className="space-y-3">
-        {reminders.map((r) => (
+        {reminders.map((r) => {
+          const completed = Boolean(r.is_completed || r.status === 'completed');
+          const prio = (r.priority || 'medium').toLowerCase();
+          return (
           <div
             key={r.id}
             className={`p-4 rounded-xl border transition-colors flex items-center justify-between gap-4 bg-white shadow-sm ${
-              r.is_completed ? 'border-slate-200 opacity-65' : 'border-slate-200 hover:border-[#1769D2]/40'
+              completed ? 'border-slate-200 opacity-65' : 'border-slate-200 hover:border-[#1769D2]/40'
             }`}
           >
             <div className="flex items-center gap-3 min-w-0">
               <button
+                type="button"
+                aria-label={completed ? `Mark ${r.title} pending` : `Mark ${r.title} completed`}
                 onClick={() => handleToggleComplete(r)}
                 className={`w-5 h-5 rounded-md border flex items-center justify-center transition-colors ${
-                  r.is_completed
+                  completed
                     ? 'bg-emerald-600 border-emerald-600 text-white'
                     : 'border-slate-300 hover:border-[#1769D2]'
                 }`}
               >
-                {r.is_completed && <CheckCircle2 className="w-3.5 h-3.5" />}
+                {completed && <CheckCircle2 className="w-3.5 h-3.5" />}
               </button>
 
               <div className="min-w-0">
-                <div className={`text-xs font-semibold text-[#172B4D] ${r.is_completed ? 'line-through text-[#64748B]' : ''}`}>
+                <div className={`text-xs font-semibold text-[#172B4D] ${completed ? 'line-through text-[#64748B]' : ''}`}>
                   {r.title}
                 </div>
                 <div className="text-[11px] text-[#64748B] flex items-center gap-2 mt-0.5">
@@ -159,17 +178,19 @@ export const RemindersManagementModule: React.FC = () => {
             <div className="flex items-center gap-3 shrink-0">
               <span
                 className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
-                  r.priority === 'high'
+                  prio === 'high'
                     ? 'bg-red-50 text-red-700 border-red-200'
-                    : r.priority === 'medium'
+                    : prio === 'medium'
                     ? 'bg-amber-50 text-amber-700 border-amber-200'
                     : 'bg-slate-100 text-[#64748B] border-slate-200'
                 }`}
               >
-                {r.priority}
+                {prio}
               </span>
 
               <button
+                type="button"
+                aria-label={`Delete reminder ${r.title}`}
                 onClick={() => handleDelete(r.id)}
                 className="p-1 text-[#64748B] hover:text-red-600 transition-colors"
                 title="Delete reminder"
@@ -178,7 +199,8 @@ export const RemindersManagementModule: React.FC = () => {
               </button>
             </div>
           </div>
-        ))}
+          );
+        })}
 
         {reminders.length === 0 && !loading && (
           <div className="py-12 text-center text-[#64748B] text-xs bg-white border border-slate-200 rounded-xl">

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { CANONICAL_STATE_META_MAP } from '../characters/animationMapping';
 import { getCharacterById } from '../characters/characterRegistry';
 import {
+  ensureCharacterStateClip,
   instantiateCharacterScene,
   loadCharacterBundle,
   LoadedCharacterBundle,
@@ -73,9 +74,7 @@ export const GlbCharacterModel: React.FC<GlbCharacterModelProps> = ({
   useEffect(() => {
     let cancelled = false;
     setLoadError(null);
-    if (enableDesktopTransform) {
-      setCharacterLoadStatus('loading', null);
-    }
+    setCharacterLoadStatus('loading', null);
 
     loadCharacterBundle(characterDef)
       .then((loaded) => {
@@ -84,18 +83,14 @@ export const GlbCharacterModel: React.FC<GlbCharacterModelProps> = ({
         setBundle(loaded);
         setSceneInstance(instance);
         setCharacterDescriptors(loaded.descriptors);
-        if (enableDesktopTransform) {
-          setCharacterLoadStatus('ready', null);
-        }
+        setCharacterLoadStatus('ready', null);
         onBundleLoaded?.(loaded);
       })
       .catch((err) => {
         if (cancelled) return;
         const message = err instanceof Error ? err.message : 'Failed to load character GLB';
         setLoadError(message);
-        if (enableDesktopTransform) {
-          setCharacterLoadStatus('error', message);
-        }
+        setCharacterLoadStatus('error', message);
         onLoadError?.(err instanceof Error ? err : new Error(message));
       });
 
@@ -165,6 +160,19 @@ export const GlbCharacterModel: React.FC<GlbCharacterModelProps> = ({
 
     const targetState = ctrlState.activeState;
     let nextAction = actionsRef.current[targetState];
+    if (!nextAction && bundle && (characterDef.animationSources || []).some((s) => s.stateHint === targetState)) {
+      void ensureCharacterStateClip(characterDef, bundle, targetState).then((clip) => {
+        const curMixer = mixerRef.current;
+        if (!clip || !curMixer) return;
+        if (!actionsRef.current[targetState]) {
+          actionsRef.current[targetState] = curMixer.clipAction(clip);
+        }
+        const latest = animationController.getState();
+        if (latest.activeState === targetState && latest.nonce === ctrlState.nonce) {
+          applyAnimationState(latest);
+        }
+      });
+    }
     if (!nextAction) {
       if (targetState === 'TALK_GESTURE') {
         nextAction = actionsRef.current.TALK || actionsRef.current.WAVE || actionsRef.current.IDLE;

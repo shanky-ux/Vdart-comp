@@ -193,3 +193,12 @@ def run_migrations(engine: Engine) -> None:
                 )
             )
             logger.info("Applied database migration v8: custom_ai_provider_migration_v10")
+
+        if 9 not in applied:
+            _add_column_if_missing(conn, "reminders", "priority", "VARCHAR(20) DEFAULT 'medium'")
+            conn.execute(
+                text(
+                    "INSERT INTO schema_migrations (version, name) VALUES (9, 'reminders_priority_column_v11')"
+                )
+            )
+            logger.info("Applied database migration v9: reminders_priority_column_v11")

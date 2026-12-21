@@ -155,6 +155,10 @@ def reset_password(
         raise HTTPException(status_code=400, detail="Current password incorrect")
 
     current_employee.hashed_password = hash_password(request.new_password)
+    db.query(EmployeeSession).filter(
+        EmployeeSession.employee_id == current_employee.id,
+        EmployeeSession.is_revoked == False,
+    ).update({"is_revoked": True})
     db.add(AuditLog(employee_id=current_employee.id, action="RESET_PASSWORD", resource="AUTH"))
     db.commit()
     return {"message": "Password successfully updated"}

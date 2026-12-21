@@ -96,6 +96,10 @@ def classify_rate_limit(method: str, path: str) -> Optional[RateLimitPolicy]:
         return RateLimitPolicy("sentiment", max(1, settings.RATE_LIMIT_SENTIMENT), win, "user")
     if norm_path in (
         "/api/questions/next",
+        "/api/attendance/heartbeat",
+    ):
+        return RateLimitPolicy("polling", max(1, settings.RATE_LIMIT_POLLING), win, "user")
+    if norm_path in (
         "/api/questions/respond",
         "/api/questions/preview-generate",
     ):
@@ -187,15 +191,28 @@ class DistributedRateLimiter:
             logger.warning("Redis rate limiter unavailable (%s); using local window fallback", type(exc).__name__)
             return None
 
+    def _prune_stale_buckets(self, now: float, max_window_sec: int = 300) -> None:
+        if len(self._buckets) <= 2048:
+            return
+        cutoff = now - max_window_sec
+        stale = [k for k, dq in self._buckets.items() if not dq or dq[-1] <= cutoff]
+        for k in stale:
+            self._buckets.pop(k, None)
+
+    def _cap_retry(self, raw_retry: int) -> int:
+        cap = max(1, int(getattr(settings, "RATE_LIMIT_RETRY_AFTER_CAP", 60)))
+        return max(1, min(raw_retry, cap))
+
     def _check_memory(self, key: str, policy: RateLimitPolicy) -> RateLimitDecision:
         now = time.monotonic()
         cutoff = now - policy.window_seconds
         with self._lock:
+            self._prune_stale_buckets(now)
             dq = self._buckets.setdefault(key, deque())
             while dq and dq[0] <= cutoff:
                 dq.popleft()
             if len(dq) >= policy.limit:
-                retry_after = max(1, math.ceil(policy.window_seconds - (now - dq[0])))
+                retry_after = self._cap_retry(math.ceil(policy.window_seconds - (now - dq[0])))
                 return RateLimitDecision(
                     allowed=False,
                     category=policy.category,
@@ -216,6 +233,10 @@ class DistributedRateLimiter:
     async def check_request(self, request: Request) -> Optional[RateLimitDecision]:
         if not settings.RATE_LIMIT_ENABLED:
             return None
+        if getattr(settings, "RATE_LIMIT_EXEMPT_LOCALHOST", False):
+            ip = extract_client_ip(request)
+            if ip in ("127.0.0.1", "::1", "localhost"):
+                return None
         policy = classify_rate_limit(request.method.upper(), request.url.path)
         if policy is None:
             return None
@@ -227,9 +248,19 @@ class DistributedRateLimiter:
             subject = f"ip:{extract_client_ip(request)}"
 
         bucket_key = f"vcamp:rl:{policy.category}:{subject}"
-        redis_decision = await self._check_redis(bucket_key, policy)
-        if redis_decision is not None:
-            return redis_decision
+        try:
+            redis_decision = await self._check_redis(bucket_key, policy)
+            if redis_decision is not None:
+                return redis_decision
+        except Exception:
+            if not getattr(settings, "RATE_LIMIT_FAIL_OPEN", True):
+                return RateLimitDecision(
+                    allowed=False,
+                    category=policy.category,
+                    limit=policy.limit,
+                    remaining=0,
+                    retry_after=5,
+                )
         return self._check_memory(bucket_key, policy)
 
     async def backend_status(self) -> Dict[str, object]:

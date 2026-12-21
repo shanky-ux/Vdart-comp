@@ -24,6 +24,12 @@ const SENTIMENT_BADGES: Record<SentimentType, { label: string; style: string }> 
   insufficient_evidence: { label: 'Minimal', style: 'text-slate-500 bg-slate-50 border-slate-200' },
 };
 
+const QUICK_STARTER_PROMPTS = [
+  'Hi, how are you?',
+  'Give me a quick productivity tip',
+  'வணக்கம்! Let us do a quick check-in',
+];
+
 export const MessageList: React.FC = () => {
   const { messages, isLoading } = useConversationStore();
   const { isSpeaking, setIsSpeaking, setState, setSentiment, speechRate, speechPitch, speechVoice } =
@@ -81,8 +87,29 @@ export const MessageList: React.FC = () => {
     setSentiment(nextSentiment, 1.0);
   };
 
+  const showStarterChips =
+    !isLoading &&
+    (messages.length === 0 || (messages.length === 1 && messages[0].role === 'assistant'));
+
   return (
-    <div className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-slate-50/70 select-text">
+    <div className="flex-1 min-h-[140px] overflow-y-auto p-3.5 space-y-3 bg-slate-50/70 select-text">
+      {messages.length === 0 && !isLoading && (
+        <div
+          data-testid="chat-empty-state"
+          className="h-full min-h-[120px] flex flex-col items-center justify-center text-center px-3 py-4 space-y-2.5"
+        >
+          <div className="w-9 h-9 rounded-full bg-vcamp-secondary border border-blue-200 flex items-center justify-center text-vcamp-primary">
+            <Bot className="w-4 h-4" />
+          </div>
+          <div className="space-y-0.5">
+            <p className="text-xs font-semibold text-vcamp-text">Start a conversation with VCamp</p>
+            <p className="text-[11px] text-vcamp-muted">
+              Ask anything in English, Tamil, or Tanglish, or try a quick prompt below:
+            </p>
+          </div>
+        </div>
+      )}
+
       {messages.map((msg) => {
         const isAssistant = msg.role === 'assistant';
         const sentimentData = msg.sentiment ? SENTIMENT_BADGES[msg.sentiment] : null;
@@ -168,6 +195,26 @@ export const MessageList: React.FC = () => {
           </div>
         );
       })}
+
+      {showStarterChips && (
+        <div
+          data-testid="chat-starter-prompts"
+          className="flex flex-wrap items-center gap-1.5 pt-1"
+        >
+          {QUICK_STARTER_PROMPTS.map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              onClick={() =>
+                window.dispatchEvent(new CustomEvent('vcamp:chat-quick-prompt', { detail: prompt }))
+              }
+              className="px-2.5 py-1 rounded-full bg-white hover:bg-vcamp-secondary border border-vcamp-border hover:border-blue-300 text-[10px] font-medium text-vcamp-text hover:text-vcamp-primary transition-colors"
+            >
+              {prompt}
+            </button>
+          ))}
+        </div>
+      )}
 
       {isLoading && (
         <div className="flex items-center gap-2 text-vcamp-primary text-xs pl-2">

@@ -610,13 +610,14 @@ export const HRAttendanceModule: React.FC = () => {
           </h2>
           <p className="text-xs text-[#64748B]">
             Automatic laptop attendance summary for week{' '}
-            <span className="font-semibold text-[#172B4D]">
-              {weeklyData?.week_start || weekAnchor}
-            </span>{' '}
-            to{' '}
-            <span className="font-semibold text-[#172B4D]">
-              {weeklyData?.week_end || weekAnchor}
-            </span>
+            {weeklyData ? (
+              <>
+                <span className="font-semibold text-[#172B4D]">{weeklyData.week_start}</span> to{' '}
+                <span className="font-semibold text-[#172B4D]">{weeklyData.week_end}</span>
+              </>
+            ) : (
+              <span className="font-semibold text-[#172B4D]">loading...</span>
+            )}
           </p>
         </div>
 
@@ -800,8 +801,8 @@ export const HRAttendanceModule: React.FC = () => {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
-              <div className="relative">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-7 gap-2.5">
+              <div className="relative sm:col-span-2 md:col-span-1 xl:col-span-2">
                 <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
@@ -898,18 +899,18 @@ export const HRAttendanceModule: React.FC = () => {
             <table className="w-full text-left border-collapse text-xs" data-testid="hr-weekly-table">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase tracking-wider text-[#64748B]">
-                  <th className="py-3 px-2.5">Employee ID</th>
-                  <th className="py-3 px-2.5">Employee Name</th>
-                  <th className="py-3 px-2.5">Team</th>
-                  <th className="py-3 px-2.5">Project</th>
-                  <th className="py-3 px-2 text-right">Scheduled Hours</th>
-                  <th className="py-3 px-2 text-right">Attended Hours</th>
-                  <th className="py-3 px-2 text-center">Attendance Days</th>
-                  <th className="py-3 px-2 text-right">Attendance %</th>
-                  <th className="py-3 px-2 text-right">Late Arrival</th>
-                  <th className="py-3 px-2 text-right">Potential OT</th>
-                  <th className="py-3 px-2 text-right">Approved OT</th>
-                  <th className="py-3 px-2.5">Status</th>
+                  <th className="py-2.5 px-2 whitespace-nowrap">Employee ID</th>
+                  <th className="py-2.5 px-2">Employee</th>
+                  <th className="py-2.5 px-2">Team</th>
+                  <th className="py-2.5 px-2">Project</th>
+                  <th className="py-2.5 px-1.5 text-right whitespace-nowrap">Sched.</th>
+                  <th className="py-2.5 px-1.5 text-right whitespace-nowrap">Attended</th>
+                  <th className="py-2.5 px-1.5 text-center whitespace-nowrap">Days</th>
+                  <th className="py-2.5 px-1.5 text-right whitespace-nowrap">Rate</th>
+                  <th className="py-2.5 px-1.5 text-right whitespace-nowrap">Late</th>
+                  <th className="py-2.5 px-1.5 text-right whitespace-nowrap">Pot. OT</th>
+                  <th className="py-2.5 px-1.5 text-right whitespace-nowrap">Appr. OT</th>
+                  <th className="py-2.5 px-2 whitespace-nowrap">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1317,7 +1318,7 @@ export const HRAttendanceModule: React.FC = () => {
       {/* TAB 3: SCHEDULES & EXCEPTIONS */}
       {subTab === 'schedules' && (
         <div className="space-y-5">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
             <form
               onSubmit={handleSaveSchedule}
               className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3 text-xs"
@@ -1596,7 +1597,14 @@ export const HRAttendanceModule: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {devices.map((d) => (
+                  {devices.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-8 text-center text-[#64748B]">
+                        No employee workstations registered yet. Devices register automatically on desktop login.
+                      </td>
+                    </tr>
+                  ) : (
+                    devices.map((d) => (
                     <tr key={d.id}>
                       <td className="py-2 px-3 font-semibold">
                         {d.employee_name} ({d.employee_code || d.employee_id})
@@ -1640,7 +1648,8 @@ export const HRAttendanceModule: React.FC = () => {
                         )}
                       </td>
                     </tr>
-                  ))}
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>

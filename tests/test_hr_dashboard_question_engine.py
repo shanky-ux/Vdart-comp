@@ -39,11 +39,8 @@ from app.services.question_service import _is_too_similar_to_reference, question
 
 
 def drive_sync(coro):
-    try:
-        coro.send(None)
-        raise AssertionError("Unexpected coroutine suspension")
-    except StopIteration as stop:
-        return stop.value
+    import asyncio
+    return asyncio.run(coro)
 
 
 class SyncTestUploadFile(UploadFile):

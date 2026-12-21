@@ -34,6 +34,18 @@ export const DashboardModal: React.FC = () => {
   const { employee, authMode, logout } = useAuthStore();
 
   const [isMaximized, setIsMaximized] = useState(false);
+  const mainRef = React.useRef<HTMLElement>(null);
+
+  const validTabs: EmployeeWorkspaceTab[] = ['companion', 'avatar', 'account'];
+  const activeTab: EmployeeWorkspaceTab = validTabs.includes(activeDashboardTab as EmployeeWorkspaceTab)
+    ? (activeDashboardTab as EmployeeWorkspaceTab)
+    : 'companion';
+
+  useEffect(() => {
+    if (mainRef.current) {
+      mainRef.current.scrollTop = 0;
+    }
+  }, [activeTab]);
 
   useEffect(() => {
     if (!isDesktopApp()) return;
@@ -48,11 +60,6 @@ export const DashboardModal: React.FC = () => {
   }, []);
 
   if (!isDashboardOpen) return null;
-
-  const validTabs: EmployeeWorkspaceTab[] = ['companion', 'avatar', 'account'];
-  const activeTab: EmployeeWorkspaceTab = validTabs.includes(activeDashboardTab as EmployeeWorkspaceTab)
-    ? (activeDashboardTab as EmployeeWorkspaceTab)
-    : 'companion';
 
   const navItems: Array<{ id: EmployeeWorkspaceTab; label: string; icon: any }> = [
     { id: 'companion', label: 'My Companion', icon: Sparkles },
@@ -102,7 +109,7 @@ export const DashboardModal: React.FC = () => {
                 <h2 className="text-sm font-bold text-vcamp-text truncate">
                   {companionNickname} • Personal Companion
                 </h2>
-                <span className="px-2 py-0.5 rounded-full text-[10px] bg-vcamp-secondary text-vcamp-primary font-semibold uppercase">
+                <span className="px-2 py-0.5 rounded-full text-[10px] bg-vcamp-secondary text-vcamp-primary font-semibold uppercase whitespace-nowrap shrink-0">
                   {authMode === 'enterprise' ? 'Connected' : 'Desktop'}
                 </span>
               </div>
@@ -156,9 +163,9 @@ export const DashboardModal: React.FC = () => {
         </div>
 
         {/* Minimal Employee Workspace Body */}
-        <div className="flex flex-1 min-h-0 overflow-hidden">
-          <nav className="w-52 bg-slate-50/70 border-r border-vcamp-border p-3 flex flex-col justify-between select-none shrink-0">
-            <div className="space-y-1">
+        <div className="flex flex-col sm:flex-row flex-1 min-h-0 overflow-hidden">
+          <nav className="sm:w-52 bg-slate-50/70 border-b sm:border-b-0 sm:border-r border-vcamp-border p-2.5 sm:p-3 flex sm:flex-col items-center sm:items-stretch justify-between gap-2 select-none shrink-0">
+            <div className="flex sm:flex-col gap-1 overflow-x-auto sm:overflow-visible">
               {navItems.map((tab) => {
                 const Icon = tab.icon;
                 const isActive = activeTab === tab.id;
@@ -168,7 +175,7 @@ export const DashboardModal: React.FC = () => {
                     type="button"
                     data-testid={`dashboard-tab-${tab.id}`}
                     onClick={() => setActiveDashboardTab(tab.id)}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+                    className={`sm:w-full flex items-center gap-2 sm:gap-2.5 px-3 py-2 sm:py-2.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                       isActive
                         ? 'bg-vcamp-secondary text-vcamp-primary border border-blue-200'
                         : 'text-vcamp-muted hover:text-vcamp-text hover:bg-white'
@@ -189,14 +196,14 @@ export const DashboardModal: React.FC = () => {
               type="button"
               onClick={handleLogout}
               data-testid="dashboard-logout-btn"
-              className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-vcamp-error hover:bg-red-50 transition-colors"
+              className="sm:w-full flex items-center gap-2 sm:gap-2.5 px-3 py-2 sm:py-2.5 rounded-xl text-xs font-semibold text-vcamp-error hover:bg-red-50 transition-colors shrink-0"
             >
               <LogOut className="w-4 h-4 shrink-0" />
-              <span>Logout</span>
+              <span className="hidden sm:inline">Logout</span>
             </button>
           </nav>
 
-          <main className="flex-1 p-5 sm:p-6 overflow-y-auto bg-slate-50/40">
+          <main ref={mainRef} className="flex-1 p-5 sm:p-6 overflow-y-auto bg-slate-50/40">
             {activeTab === 'companion' && (
               <MyCompanionTab onNavigateAvatar={() => setActiveDashboardTab('avatar')} />
             )}

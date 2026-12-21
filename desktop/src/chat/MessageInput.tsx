@@ -32,7 +32,16 @@ export const MessageInput: React.FC = () => {
   const [input, setInput] = useState('');
   const [transcribing, setTranscribing] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (cooldownSeconds <= 0) return;
+    const id = window.setTimeout(() => {
+      setCooldownSeconds((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => window.clearTimeout(id);
+  }, [cooldownSeconds]);
 
   const { addMessage, messages, setIsLoading, setError, isLoading } = useConversationStore();
   const {
@@ -52,11 +61,18 @@ export const MessageInput: React.FC = () => {
 
   useEffect(() => {
     inputRef.current?.focus();
-  }, []);
+    const onQuickPrompt = (evt: Event) => {
+      const prompt = (evt as CustomEvent<string>).detail;
+      if (!prompt || isLoading || cooldownSeconds > 0) return;
+      void handleSend(prompt);
+    };
+    window.addEventListener('vcamp:chat-quick-prompt', onQuickPrompt);
+    return () => window.removeEventListener('vcamp:chat-quick-prompt', onQuickPrompt);
+  }, [isLoading, cooldownSeconds]);
 
   const handleSend = async (customText?: string) => {
     const textToSend = (customText ?? input).trim();
-    if (!textToSend || isLoading) return;
+    if (!textToSend || isLoading || cooldownSeconds > 0) return;
 
     setInput('');
     setStatusMessage(null);
@@ -133,7 +149,13 @@ export const MessageInput: React.FC = () => {
             setSentiment(chatRes.detected_emotion, chatRes.confidence || 0.85);
             applySentimentAdaptation(textToSend, chatRes.detected_emotion);
           }
-        } catch (backendErr) {
+        } catch (backendErr: any) {
+          if (backendErr?.status === 429 || /rate limit/i.test(String(backendErr?.message || ''))) {
+            const retrySec = Math.max(5, Number(backendErr?.retryAfterSeconds) || 15);
+            setCooldownSeconds(retrySec);
+            setStatusMessage(`Safe rate limit active — please wait ${retrySec}s before next AI message.`);
+            throw backendErr;
+          }
           console.warn('Backend chat fallback to modular local AI provider:', backendErr);
         }
       }
@@ -293,15 +315,16 @@ export const MessageInput: React.FC = () => {
   };
 
   return (
-    <div className="p-2.5 border-t border-vcamp-border bg-white">
-      {(statusMessage || isRecording || transcribing) && (
+    <div className="p-2.5 border-t border-vcamp-border bg-white shrink-0">
+      {(statusMessage || isRecording || transcribing || cooldownSeconds > 0) && (
         <div
+          data-testid="chat-status-banner"
           className={`flex items-center gap-1.5 px-2.5 py-1.5 mb-2 rounded-lg text-[11px] border ${
             isRecording
               ? 'bg-red-50 border-red-200 text-vcamp-error recording-pulse'
               : transcribing
               ? 'bg-vcamp-secondary border-blue-200 text-vcamp-primary'
-              : 'bg-amber-50 border-amber-200 text-vcamp-warning'
+              : 'bg-amber-50 border-amber-200 text-amber-800'
           }`}
         >
           {isRecording ? (
@@ -311,7 +334,11 @@ export const MessageInput: React.FC = () => {
           ) : (
             <AlertCircle className="w-3 h-3 shrink-0" />
           )}
-          <span className="truncate">{statusMessage || 'Listening...'}</span>
+          <span className="truncate">
+            {cooldownSeconds > 0
+              ? `Rate limit cooldown: wait ${cooldownSeconds}s`
+              : statusMessage || 'Listening...'}
+          </span>
         </div>
       )}
 
@@ -324,7 +351,7 @@ export const MessageInput: React.FC = () => {
           placeholder="Message VCamp (English, Tamil, or Tanglish)..."
           rows={1}
           data-testid="chat-input"
-          className="flex-1 bg-transparent text-vcamp-text placeholder-vcamp-muted text-xs resize-none outline-none max-h-20 py-1.5 px-2"
+          className="flex-1 bg-transparent text-vcamp-text placeholder-vcamp-muted text-xs resize-none outline-none min-h-[34px] max-h-20 py-1.5 px-2 leading-normal"
           disabled={isLoading || isRecording || transcribing}
         />
 
@@ -333,6 +360,7 @@ export const MessageInput: React.FC = () => {
           type="button"
           onClick={handleToggleVoice}
           disabled={isLoading || transcribing}
+          aria-label={isRecording ? 'Finish voice recording' : 'Start voice input'}
           className={`p-2 rounded-lg transition-colors ${
             isRecording
               ? 'bg-vcamp-error text-white'
@@ -346,10 +374,11 @@ export const MessageInput: React.FC = () => {
         <button
           type="button"
           data-testid="chat-send-btn"
+          aria-label="Send chat message"
           onClick={() => handleSend()}
-          disabled={!input.trim() || isLoading || isRecording}
+          disabled={!input.trim() || isLoading || isRecording || cooldownSeconds > 0}
           className="p-2 bg-vcamp-primary hover:bg-vcamp-primaryHover disabled:opacity-40 text-white rounded-lg transition-colors"
-          title="Send message"
+          title={cooldownSeconds > 0 ? `Cooldown ${cooldownSeconds}s` : 'Send message'}
         >
           <Send className="w-4 h-4" />
         </button>

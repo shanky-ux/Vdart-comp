@@ -175,9 +175,13 @@ class Settings(BaseModel):
     RATE_LIMIT_AI_CHAT: int = int(os.getenv("RATE_LIMIT_AI_CHAT", "20"))
     RATE_LIMIT_SENTIMENT: int = int(os.getenv("RATE_LIMIT_SENTIMENT", "15"))
     RATE_LIMIT_QUESTIONS: int = int(os.getenv("RATE_LIMIT_QUESTIONS", "10"))
+    RATE_LIMIT_POLLING: int = int(os.getenv("RATE_LIMIT_POLLING", "30"))
     RATE_LIMIT_AUDIO: int = int(os.getenv("RATE_LIMIT_AUDIO", "10"))
     RATE_LIMIT_UPLOADS: int = int(os.getenv("RATE_LIMIT_UPLOADS", "10"))
     RATE_LIMIT_GENERAL: int = int(os.getenv("RATE_LIMIT_GENERAL", "60"))
+    RATE_LIMIT_RETRY_AFTER_CAP: int = max(5, int(os.getenv("RATE_LIMIT_RETRY_AFTER_CAP", "60")))
+    RATE_LIMIT_FAIL_OPEN: bool = os.getenv("VCAMP_RATE_LIMIT_FAIL_OPEN", "1") != "0"
+    RATE_LIMIT_EXEMPT_LOCALHOST: bool = os.getenv("VCAMP_RATE_LIMIT_EXEMPT_LOCALHOST", "0") == "1"
     MAX_REQUEST_BODY_BYTES: int = int(os.getenv("VCAMP_MAX_REQUEST_BODY_BYTES", str(2 * 1024 * 1024)))
 
     # Sentiment & Privacy Guardrails

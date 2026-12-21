@@ -12,6 +12,7 @@ class Reminder(Base):
     description = Column(Text, nullable=True)
     due_time = Column(DateTime, nullable=False, index=True)
     status = Column(String(30), default="pending", index=True)  # pending, completed, snoozed, dismissed
+    priority = Column(String(20), default="medium")
     snooze_count = Column(Integer, default=0)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

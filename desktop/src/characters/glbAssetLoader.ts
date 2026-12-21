@@ -8,6 +8,7 @@ import {
 } from './animationMapping';
 import {
   AnimationClipDescriptor,
+  AnimationSourceConfig,
   CanonicalAnimationState,
   CharacterDefinition,
 } from './types';
@@ -241,6 +242,138 @@ export function verifyClipCompatibility(
   return { compatible: true };
 }
 
+const onDemandClipPromises = new Map<string, Promise<THREE.AnimationClip | null>>();
+
+async function loadSingleAnimationSource(
+  src: AnimationSourceConfig,
+  baseBones: Set<string>,
+  baseMorphMeshes: Set<string>,
+  morphTargetCount: number,
+  clipsByState: Partial<Record<CanonicalAnimationState, THREE.AnimationClip>>,
+  descriptorByState: Map<CanonicalAnimationState, AnimationClipDescriptor>
+): Promise<THREE.AnimationClip | null> {
+  const fallbackMeta = CANONICAL_STATE_META_MAP[src.stateHint];
+  try {
+    const { animations: embeddedClips, sourceBones } = await loadAnimationOnlyGltf(src.filePath);
+    if (embeddedClips.length === 0) {
+      if (!descriptorByState.has(src.stateHint)) {
+        descriptorByState.set(src.stateHint, {
+          state: src.stateHint,
+          label: fallbackMeta.label,
+          expectedAction: src.expectedAction,
+          fileName: src.fileName,
+          filePath: src.filePath,
+          clipName: null,
+          duration: 0,
+          mode: src.defaultMode,
+          priority: fallbackMeta.defaultPriority,
+          skeletonCompatible: sourceBones.size > 0,
+          boneCount: sourceBones.size,
+          morphTargetCount,
+          status: 'missing',
+          error: 'No embedded AnimationClip found in GLB',
+        });
+      }
+      return null;
+    }
+
+    let matchedClip: THREE.AnimationClip | null = null;
+    for (const animClip of embeddedClips) {
+      const resolvedState = resolveClipToCanonicalState(animClip.name, src.stateHint) || src.stateHint;
+      const meta = CANONICAL_STATE_META_MAP[resolvedState];
+      const compat = verifyClipCompatibility(
+        animClip,
+        baseBones,
+        baseMorphMeshes,
+        morphTargetCount,
+        sourceBones
+      );
+      if (compat.compatible && !clipsByState[resolvedState]) {
+        clipsByState[resolvedState] = animClip;
+      }
+      if (resolvedState === src.stateHint && compat.compatible) {
+        matchedClip = animClip;
+      }
+      const existingDescriptor = descriptorByState.get(resolvedState);
+      if (!existingDescriptor || existingDescriptor.clipName === '(on-demand)' || existingDescriptor.status !== 'valid') {
+        descriptorByState.set(resolvedState, {
+          state: resolvedState,
+          label: meta.label,
+          expectedAction: existingDescriptor?.expectedAction || meta.expectedAction,
+          fileName: src.fileName,
+          filePath: src.filePath,
+          clipName: animClip.name || '(unnamed)',
+          duration: Number(animClip.duration.toFixed(3)),
+          mode: meta.defaultMode,
+          priority: meta.defaultPriority,
+          skeletonCompatible: compat.compatible,
+          boneCount: sourceBones.size,
+          morphTargetCount,
+          status: compat.compatible ? 'valid' : 'incompatible',
+          error: compat.reason,
+        });
+      }
+    }
+    return matchedClip || clipsByState[src.stateHint] || null;
+  } catch (err) {
+    if (!descriptorByState.has(src.stateHint)) {
+      descriptorByState.set(src.stateHint, {
+        state: src.stateHint,
+        label: fallbackMeta.label,
+        expectedAction: src.expectedAction,
+        fileName: src.fileName,
+        filePath: src.filePath,
+        clipName: null,
+        duration: 0,
+        mode: src.defaultMode,
+        priority: fallbackMeta.defaultPriority,
+        skeletonCompatible: false,
+        boneCount: 0,
+        morphTargetCount: 0,
+        status: 'missing',
+        error: err instanceof Error ? err.message : 'Failed to load animation GLB',
+      });
+    }
+    return null;
+  }
+}
+
+export async function ensureCharacterStateClip(
+  character: CharacterDefinition,
+  bundle: LoadedCharacterBundle,
+  targetState: CanonicalAnimationState
+): Promise<THREE.AnimationClip | null> {
+  if (bundle.clipsByState[targetState]) {
+    return bundle.clipsByState[targetState]!;
+  }
+  const src = (character.animationSources || []).find((s) => s.stateHint === targetState);
+  if (!src) return null;
+
+  const cacheKey = `${character.id}:${targetState}`;
+  const existing = onDemandClipPromises.get(cacheKey);
+  if (existing) return existing;
+
+  const baseBones = new Set(bundle.skeletonBones);
+  const { meshNodeNames: baseMorphMeshes, morphTargetCount } = extractMorphTargetInfo(bundle.baseScene);
+  const descriptorMap = new Map<CanonicalAnimationState, AnimationClipDescriptor>(
+    bundle.descriptors.map((d) => [d.state, d])
+  );
+
+  const p = loadSingleAnimationSource(
+    src,
+    baseBones,
+    baseMorphMeshes,
+    morphTargetCount,
+    bundle.clipsByState,
+    descriptorMap
+  ).finally(() => {
+    onDemandClipPromises.delete(cacheKey);
+  });
+
+  onDemandClipPromises.set(cacheKey, p);
+  return p;
+}
+
 /**
  * Loads a GLB character bundle, supporting both:
  * 1) A single GLB containing multiple embedded animations
@@ -266,7 +399,7 @@ export async function loadCharacterBundle(
     baseScene.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
       if (mesh.isMesh) {
-        mesh.castShadow = true;
+        mesh.castShadow = false;
         mesh.receiveShadow = false;
         mesh.frustumCulled = false;
       }
@@ -304,97 +437,48 @@ export async function loadCharacterBundle(
       }
     }
 
-    // Mode 2: Load separate animation GLB files in controlled batches (stripping duplicate textures)
+    // Mode 2: Load only primary states (IDLE, WAVE) upfront so switching avatars never stalls the main thread
+    // with 80+ MB of synchronous GLB parsing; secondary action GLBs load cleanly on demand when triggered.
     const sources = character.animationSources || [];
-    const BATCH_SIZE = 3;
-    for (let idx = 0; idx < sources.length; idx += BATCH_SIZE) {
-      const batch = sources.slice(idx, idx + BATCH_SIZE);
-      await Promise.all(
-        batch.map(async (src) => {
-          const fallbackMeta = CANONICAL_STATE_META_MAP[src.stateHint];
-          try {
-            const { animations: embeddedClips, sourceBones } = await loadAnimationOnlyGltf(src.filePath);
+    const eagerSources = sources.filter(
+      (src) => src.stateHint === 'IDLE' || src.stateHint === 'WAVE'
+    );
+    const deferredSources = sources.filter(
+      (src) => src.stateHint !== 'IDLE' && src.stateHint !== 'WAVE'
+    );
 
-          if (embeddedClips.length === 0) {
-            if (!descriptorByState.has(src.stateHint)) {
-              descriptorByState.set(src.stateHint, {
-                state: src.stateHint,
-                label: fallbackMeta.label,
-                expectedAction: src.expectedAction,
-                fileName: src.fileName,
-                filePath: src.filePath,
-                clipName: null,
-                duration: 0,
-                mode: src.defaultMode,
-                priority: fallbackMeta.defaultPriority,
-                skeletonCompatible: sourceBones.size > 0,
-                boneCount: sourceBones.size,
-                morphTargetCount,
-                status: 'missing',
-                error: 'No embedded AnimationClip found in GLB',
-              });
-            }
-            return;
-          }
-
-          for (const animClip of embeddedClips) {
-            const resolvedState = resolveClipToCanonicalState(animClip.name, src.stateHint) || src.stateHint;
-            const meta = CANONICAL_STATE_META_MAP[resolvedState];
-            const compat = verifyClipCompatibility(
-              animClip,
-              baseBones,
-              baseMorphMeshes,
-              morphTargetCount,
-              sourceBones
-            );
-
-            // Avoid overwriting an already verified valid clip from base GLB or earlier source
-            if (compat.compatible && !clipsByState[resolvedState]) {
-              clipsByState[resolvedState] = animClip;
-            }
-
-            const existingDescriptor = descriptorByState.get(resolvedState);
-            if (!existingDescriptor || existingDescriptor.status !== 'valid') {
-              descriptorByState.set(resolvedState, {
-                state: resolvedState,
-                label: meta.label,
-                expectedAction: existingDescriptor?.expectedAction || meta.expectedAction,
-                fileName: src.fileName,
-                filePath: src.filePath,
-                clipName: animClip.name || '(unnamed)',
-                duration: Number(animClip.duration.toFixed(3)),
-                mode: meta.defaultMode,
-                priority: meta.defaultPriority,
-                skeletonCompatible: compat.compatible,
-                boneCount: sourceBones.size,
-                morphTargetCount,
-                status: compat.compatible ? 'valid' : 'incompatible',
-                error: compat.reason,
-              });
-            }
-          }
-        } catch (err) {
-          if (!descriptorByState.has(src.stateHint)) {
-            descriptorByState.set(src.stateHint, {
-              state: src.stateHint,
-              label: fallbackMeta.label,
-              expectedAction: src.expectedAction,
-              fileName: src.fileName,
-              filePath: src.filePath,
-              clipName: null,
-              duration: 0,
-              mode: src.defaultMode,
-              priority: fallbackMeta.defaultPriority,
-              skeletonCompatible: false,
-              boneCount: 0,
-              morphTargetCount: 0,
-              status: 'missing',
-              error: err instanceof Error ? err.message : 'Failed to load animation GLB',
-            });
-          }
-        }
+    await Promise.all(
+      eagerSources.map(async (src) => {
+        await loadSingleAnimationSource(
+          src,
+          baseBones,
+          baseMorphMeshes,
+          morphTargetCount,
+          clipsByState,
+          descriptorByState
+        );
       })
     );
+
+    for (const src of deferredSources) {
+      if (!descriptorByState.has(src.stateHint)) {
+        const fallbackMeta = CANONICAL_STATE_META_MAP[src.stateHint];
+        descriptorByState.set(src.stateHint, {
+          state: src.stateHint,
+          label: fallbackMeta.label,
+          expectedAction: src.expectedAction,
+          fileName: src.fileName,
+          filePath: src.filePath,
+          clipName: '(on-demand)',
+          duration: 0,
+          mode: src.defaultMode,
+          priority: fallbackMeta.defaultPriority,
+          skeletonCompatible: true,
+          boneCount: baseBones.size,
+          morphTargetCount,
+          status: 'valid',
+        });
+      }
     }
 
     // Ensure all 13 canonical actions are represented in the returned descriptors list
@@ -437,11 +521,12 @@ export async function loadCharacterBundle(
 }
 
 function calibrateTexture(tex: THREE.Texture | null | undefined, isColor = false): void {
-  if (!tex) return;
+  if (!tex || tex.userData?.vcampCalibrated) return;
   tex.anisotropy = 4;
   if (isColor) {
     tex.colorSpace = THREE.SRGBColorSpace;
   }
+  tex.userData = { ...tex.userData, vcampCalibrated: true };
   tex.needsUpdate = true;
 }
 
@@ -454,7 +539,7 @@ export function enhanceCharacterPbrMaterials(root: THREE.Object3D): void {
     const mesh = obj as THREE.Mesh;
     if (!mesh.isMesh) return;
 
-    mesh.castShadow = true;
+    mesh.castShadow = false;
     mesh.receiveShadow = false;
     mesh.frustumCulled = false;
 

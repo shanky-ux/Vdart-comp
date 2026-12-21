@@ -169,18 +169,21 @@ async def security_and_request_logging_middleware(request: Request, call_next):
 
     rl_decision = await rate_limiter.check_request(request)
     if rl_decision is not None and not rl_decision.allowed:
+        reset_ts = int(time.time()) + rl_decision.retry_after
         return JSONResponse(
             status_code=429,
             content={
                 "detail": f"Rate limit exceeded for {rl_decision.category}; retry in {rl_decision.retry_after}s.",
                 "category": rl_decision.category,
                 "retry_after": rl_decision.retry_after,
+                "reset_at": reset_ts,
                 "request_id": request_id,
             },
             headers={
                 "Retry-After": str(rl_decision.retry_after),
                 "X-RateLimit-Limit": str(rl_decision.limit),
                 "X-RateLimit-Remaining": "0",
+                "X-RateLimit-Reset": str(reset_ts),
                 "X-Request-ID": request_id,
             },
         )
@@ -204,6 +207,7 @@ async def security_and_request_logging_middleware(request: Request, call_next):
     if rl_decision is not None:
         response.headers["X-RateLimit-Limit"] = str(rl_decision.limit)
         response.headers["X-RateLimit-Remaining"] = str(rl_decision.remaining)
+        response.headers["X-RateLimit-Reset"] = str(int(time.time()) + settings.RATE_LIMIT_WINDOW_SECONDS)
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
     logger.info(

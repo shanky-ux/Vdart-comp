@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { apiClient } from '../services/apiClient';
 import { useAuthStore } from '../stores/authStore';
 import {
+  AlertCircle,
   HeartHandshake,
   Globe,
   BarChart3,
@@ -21,9 +22,11 @@ export const SentimentAnalyticsModule: React.FC = () => {
   const [analytics, setAnalytics] = useState<any>(null);
   const [recentHistory, setRecentHistory] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const fetchAnalytics = async () => {
     setLoading(true);
+    setError(null);
     try {
       const data = await apiClient.get(`/sentiment/analytics?scope=${viewMode}`);
       setAnalytics(data);
@@ -31,10 +34,12 @@ export const SentimentAnalyticsModule: React.FC = () => {
         try {
           const hist = await apiClient.get('/sentiment/history?limit=15');
           setRecentHistory(Array.isArray(hist) ? hist : []);
-        } catch {}
+        } catch (histErr: any) {
+          setError(histErr?.message || 'Personal sentiment history is temporarily unavailable.');
+        }
       }
-    } catch (e) {
-      console.error('Failed to load sentiment analytics', e);
+    } catch (e: any) {
+      setError(e?.message || 'Failed to load sentiment analytics.');
     } finally {
       setLoading(false);
     }
@@ -131,6 +136,13 @@ export const SentimentAnalyticsModule: React.FC = () => {
         </span>
       </div>
 
+      {error && (
+        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
+          <span>{error}</span>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm space-y-1">
           <span className="text-[#64748B] text-xs">Analyzed Signals</span>
@@ -151,7 +163,8 @@ export const SentimentAnalyticsModule: React.FC = () => {
         <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm space-y-1">
           <span className="text-[#64748B] text-xs">Detected Dialects</span>
           <div className="text-2xl font-bold text-[#1769D2]">
-            {Object.keys(languages).length} Scripts
+            {Object.keys(languages).length}{' '}
+            {Object.keys(languages).length === 1 ? 'Script' : 'Scripts'}
           </div>
           <span className="text-[11px] text-[#64748B]">
             Tamil: {languages.ta || 0} • Tanglish: {languages.tanglish || 0} • English: {languages.en || 0}

@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { useAuthStore } from '../stores/authStore';
-import { ShieldCheck, Lock, User, AlertCircle, Loader2 } from 'lucide-react';
+import { ShieldCheck, Lock, User, AlertCircle, Loader2, MonitorDown } from 'lucide-react';
 
 interface LoginModalProps {
   isOpen: boolean;
   onSuccess?: () => void;
+  onOpenDownload?: () => void;
 }
 
-export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onSuccess }) => {
+export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onSuccess, onOpenDownload }) => {
   const { login, isLoading, error, clearError } = useAuthStore();
   const [loginInput, setLoginInput] = useState('');
   const [password, setPassword] = useState('');
@@ -110,6 +111,18 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onSuccess }) => 
           >
             Demo Admin Login (<span className="font-mono">admin</span> / <span className="font-mono">admin123</span>)
           </button>
+
+          {onOpenDownload && (
+            <button
+              type="button"
+              onClick={onOpenDownload}
+              data-testid="login-open-download-btn"
+              className="w-full py-2 rounded-xl bg-vcamp-secondary/70 hover:bg-vcamp-secondary border border-blue-200 text-vcamp-primary font-semibold text-xs transition-colors flex items-center justify-center gap-2"
+            >
+              <MonitorDown className="w-3.5 h-3.5 shrink-0" />
+              <span>Download Windows Desktop App (.EXE)</span>
+            </button>
+          )}
         </form>
       </div>
     </div>

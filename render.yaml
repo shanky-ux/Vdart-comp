@@ -70,9 +70,15 @@ services:
         value: "15"
       - key: RATE_LIMIT_QUESTIONS
         value: "10"
+      - key: RATE_LIMIT_POLLING
+        value: "30"
       - key: RATE_LIMIT_AUDIO
         value: "10"
       - key: RATE_LIMIT_UPLOADS
         value: "10"
       - key: RATE_LIMIT_GENERAL
         value: "60"
+      - key: RATE_LIMIT_RETRY_AFTER_CAP
+        value: "60"
+      - key: VCAMP_RATE_LIMIT_FAIL_OPEN
+        value: "1"

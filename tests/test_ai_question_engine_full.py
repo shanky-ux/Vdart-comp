@@ -41,11 +41,8 @@ class SyncTestUploadFile(UploadFile):
 
 
 def drive_sync(coro):
-    try:
-        coro.send(None)
-        raise AssertionError("Unexpected suspension")
-    except StopIteration as stop:
-        return stop.value
+    import asyncio
+    return asyncio.run(coro)
 
 
 def run_all():

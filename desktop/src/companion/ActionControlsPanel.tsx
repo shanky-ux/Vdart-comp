@@ -102,7 +102,7 @@ export const CHARACTER_ACTION_BUTTONS: ActionControlDef[] = [
     state: 'LAUGH_HARD',
     actionKey: 'laughHard',
     label: 'Laugh Hard',
-    shortLabel: 'Laugh Hard',
+    shortLabel: 'Big Laugh',
     tooltip: 'Expressive hearty laugh & return to Idle',
     icon: Laugh,
   },
@@ -180,8 +180,8 @@ export const ActionControlsPanel: React.FC<ActionControlsPanelProps> = ({
             title={tip}
             data-testid={`action-btn-${btn.actionKey}`}
             onClick={() => available && onSelectAction(btn.state, btn.actionKey)}
-            className={`group flex items-center justify-center gap-1.5 rounded-xl border transition-all font-semibold select-none ${
-              compact ? 'px-2 py-1.5 text-[10px]' : 'px-2.5 py-2 text-[11px]'
+            className={`group flex items-center justify-center gap-1 rounded-xl border transition-all font-semibold select-none ${
+              compact ? 'px-1.5 py-1.5 text-[10px]' : 'px-2.5 py-2 text-[11px]'
             } ${
               !available
                 ? 'bg-slate-50 border-vcamp-border text-slate-400 opacity-50 cursor-not-allowed'

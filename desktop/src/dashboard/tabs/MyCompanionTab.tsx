@@ -86,18 +86,18 @@ export const MyCompanionTab: React.FC<MyCompanionTabProps> = ({ onNavigateAvatar
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
         {/* Live Companion Preview Card */}
         <div className="md:col-span-5 bg-white border border-vcamp-border rounded-2xl p-4 shadow-card flex flex-col items-center justify-between space-y-3">
           <div className="w-full flex items-center justify-between">
-            <span className="px-2.5 py-0.5 rounded-full bg-vcamp-secondary text-vcamp-primary text-[11px] font-semibold">
+            <span className="px-2.5 py-0.5 rounded-full bg-vcamp-secondary text-vcamp-primary text-[11px] font-semibold truncate max-w-[160px]">
               {companionNickname} is ready
             </span>
-            <span className="text-[11px] text-vcamp-muted font-medium">{activeCharacter.name}</span>
+            <span className="text-[11px] text-vcamp-muted font-medium shrink-0">{activeCharacter.name}</span>
           </div>
 
-          <div className="w-full h-56 rounded-xl bg-gradient-to-b from-slate-50 to-white border border-vcamp-border overflow-hidden">
-            <CompanionScene />
+          <div className="w-full h-48 rounded-xl bg-gradient-to-b from-slate-50 to-white border border-vcamp-border overflow-hidden">
+            <CompanionScene forceActive />
           </div>
 
           <button

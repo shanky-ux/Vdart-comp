@@ -35,6 +35,8 @@ class QuestionEngineService {
   } | null = null;
   private assistantFollowUp: string | null = null;
   private isThinking: boolean = false;
+  private isFetchingNext: boolean = false;
+  private rateLimitedUntilMs: number = 0;
   private config: QuestionEngineConfig = {
     intervalSeconds: 120, // Default 120 seconds (2 minutes for testing)
     isAutoEnabled: true,
@@ -327,6 +329,9 @@ class QuestionEngineService {
    */
   public triggerQuestion(force: boolean = false): boolean {
     if (!force) {
+      if (this.isFetchingNext || Date.now() < this.rateLimitedUntilMs) {
+        return false;
+      }
       // Prevent overlapping question popups if one is already open or thinking
       if (this.currentQuestion !== null || this.isThinking) {
         return false;
@@ -346,8 +351,12 @@ class QuestionEngineService {
       }
     }
 
+    // Record attempt immediately so background scheduler never re-triggers every 2s while awaiting/cooling down
+    this.lastAskedTimestamp = Date.now();
+
     const { authMode } = useAuthStore.getState();
     if (authMode === 'enterprise' && apiClient.getToken()) {
+      this.isFetchingNext = true;
       void apiClient.get('/questions/next')
         .then((res) => {
           if (res?.consent_enabled && !res?.quiet_hours_active && res?.suggestion) {
@@ -356,8 +365,15 @@ class QuestionEngineService {
             this.triggerLocalIndirectFallback();
           }
         })
-        .catch(() => {
+        .catch((err: any) => {
+          if (err?.status === 429) {
+            const cooldownSec = Math.max(30, Number(err?.retryAfterSeconds) || 60);
+            this.rateLimitedUntilMs = Date.now() + cooldownSec * 1000;
+          }
           if (force) this.triggerLocalIndirectFallback();
+        })
+        .finally(() => {
+          this.isFetchingNext = false;
         });
       return true;
     }

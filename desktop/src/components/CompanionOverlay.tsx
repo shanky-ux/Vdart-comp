@@ -19,6 +19,7 @@ import { useResponsiveDimensions } from '../hooks/useResponsiveDimensions';
 import { reminderService, ReminderItem } from '../services/reminderService';
 import { questionEngineService } from '../services/questionEngineService';
 import { speechService } from '../services/speechService';
+import { animationController, AnimationControllerState } from '../services/animationController';
 import { companionMovementController } from '../services/companionMovementController';
 import { autonomousBehaviorEngine } from '../services/autonomousBehaviorEngine';
 import { desktopWindowDetector } from '../services/desktopWindowDetector';
@@ -95,6 +96,13 @@ export const CompanionOverlay: React.FC = () => {
   const [isRemindersOpen, setIsRemindersOpen] = useState(false);
   const [pendingReminders, setPendingReminders] = useState<ReminderItem[]>([]);
   const [contextMenuPos, setContextMenuPos] = useState<{ x: number; y: number } | null>(null);
+  const [animState, setAnimState] = useState<AnimationControllerState>(() =>
+    animationController.getState()
+  );
+
+  useEffect(() => {
+    return animationController.subscribe((next) => setAnimState(next));
+  }, []);
 
   const dimensions = useResponsiveDimensions(
     isChatOpen,
@@ -287,7 +295,7 @@ export const CompanionOverlay: React.FC = () => {
         className="flex items-center gap-1 px-2 py-0.5 rounded-full vcamp-pill text-[10px] text-vcamp-primary pointer-events-none"
       >
         <Move className="w-2.5 h-2.5" />
-        <span className="font-bold truncate max-w-[64px]">{companionNickname}</span>
+        <span className="font-bold truncate max-w-[140px]">{companionNickname}</span>
       </div>
 
       <div className="flex items-center gap-0.5 vcamp-pill rounded-full px-1 py-0.5">
@@ -515,6 +523,8 @@ export const CompanionOverlay: React.FC = () => {
               ? 'text-vcamp-muted'
               : state === 'thinking' || currentAction === 'think'
               ? 'text-vcamp-primary'
+              : animState.activeState !== 'IDLE'
+              ? 'text-vcamp-primary opacity-100'
               : isHovered
               ? 'text-vcamp-text opacity-100'
               : 'opacity-0'
@@ -530,6 +540,8 @@ export const CompanionOverlay: React.FC = () => {
             ? 'Resting'
             : state === 'thinking' || currentAction === 'think'
             ? 'Thinking...'
+            : animState.activeState !== 'IDLE'
+            ? animState.activeState
             : `${companionNickname} is ready`}
         </div>
       </div>
@@ -597,7 +609,12 @@ export const CompanionOverlay: React.FC = () => {
             )}
             {isChatOpen && (
               <ChatWindow
-                style={{ width: `${dimensions.chatWidth}px`, height: `${dimensions.chatHeight}px` }}
+                style={{
+                  width: `${dimensions.chatWidth}px`,
+                  height: `${dimensions.chatHeight}px`,
+                  maxWidth: 'calc(100vw - 170px)',
+                  maxHeight: 'calc(100vh - 52px)',
+                }}
               />
             )}
           </div>
@@ -618,7 +635,12 @@ export const CompanionOverlay: React.FC = () => {
             )}
             {isChatOpen && (
               <ChatWindow
-                style={{ width: `${dimensions.chatWidth}px`, height: `${dimensions.chatHeight}px` }}
+                style={{
+                  width: `${dimensions.chatWidth}px`,
+                  height: `${dimensions.chatHeight}px`,
+                  maxWidth: 'calc(100vw - 190px)',
+                  maxHeight: 'calc(100vh - 76px)',
+                }}
               />
             )}
           </div>

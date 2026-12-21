@@ -59,16 +59,7 @@ export const StudioLighting: React.FC<StudioLightingProps> = ({
         position={[2.2, 3.6, 3.1]}
         intensity={1.38}
         color="#fff8f0"
-        castShadow
-        shadow-mapSize={[512, 512]}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.025}
-        shadow-camera-near={0.5}
-        shadow-camera-far={12}
-        shadow-camera-left={-1.6}
-        shadow-camera-right={1.6}
-        shadow-camera-top={2.2}
-        shadow-camera-bottom={-1.6}
+        castShadow={false}
       />
       {/* Cool subtle sky fill light matching VCamp light-blue surfaces */}
       <directionalLight position={[-2.6, 1.9, 2.2]} intensity={0.58} color="#eaf3ff" />

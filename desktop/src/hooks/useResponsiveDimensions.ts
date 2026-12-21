@@ -60,9 +60,9 @@ export function calculateResponsiveDimensions(
   // Proportional aspect ratio (~0.74)
   const robotWidth = Math.round(robotHeight * 0.74);
 
-  // Chat panel dimensions (compact, readable, proportional)
-  const chatWidth = Math.min(360, Math.max(280, Math.round(screenWidth * 0.22)));
-  const chatHeight = Math.min(420, Math.max(340, Math.round(screenHeight * 0.38)));
+  // Chat panel dimensions (spacious enough for full header, all 13 action chips, messages, and input)
+  const chatWidth = Math.min(430, Math.max(380, Math.round(screenWidth * 0.28)));
+  const chatHeight = Math.min(540, Math.max(460, Math.round(screenHeight * 0.48)));
 
   // Question bubble dimensions
   const questionWidth = Math.min(350, Math.max(300, Math.round(screenWidth * 0.22)));

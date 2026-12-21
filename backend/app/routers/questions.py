@@ -98,7 +98,37 @@ def list_categories(
     if not include_inactive:
         query = query.filter(QuestionCategory.is_active == True)
     cats = query.order_by(QuestionCategory.is_default.desc(), QuestionCategory.name.asc()).all()
-    return [_category_to_response(db, c) for c in cats]
+
+    total_rows = (
+        db.query(QuestionReference.category_id, func.count(QuestionReference.id))
+        .group_by(QuestionReference.category_id)
+        .all()
+    )
+    active_rows = (
+        db.query(QuestionReference.category_id, func.count(QuestionReference.id))
+        .filter(QuestionReference.is_active == True)
+        .group_by(QuestionReference.category_id)
+        .all()
+    )
+    total_map = {cat_id: cnt for cat_id, cnt in total_rows}
+    active_map = {cat_id: cnt for cat_id, cnt in active_rows}
+
+    return [
+        QuestionCategoryResponse(
+            id=cat.id,
+            name=cat.name,
+            slug=cat.slug,
+            description=cat.description,
+            is_active=bool(cat.is_active),
+            is_default=bool(cat.is_default),
+            created_by=cat.created_by,
+            question_count=total_map.get(cat.id, 0),
+            active_question_count=active_map.get(cat.id, 0),
+            created_at=cat.created_at,
+            updated_at=cat.updated_at,
+        )
+        for cat in cats
+    ]
 
 
 @router.post("/categories", response_model=QuestionCategoryResponse)

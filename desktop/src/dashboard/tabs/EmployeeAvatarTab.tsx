@@ -145,9 +145,18 @@ export const EmployeeAvatarTab: React.FC = () => {
                       className="w-full h-full object-cover object-top"
                     />
                   ) : (
-                    <div className="flex flex-col items-center justify-center text-vcamp-primary gap-0.5 px-1 text-center">
-                      <Sparkles className="w-5 h-5" />
-                      <span className="text-[9px] font-bold uppercase tracking-tight">3D GLB</span>
+                    <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-blue-50 via-white to-sky-50 text-vcamp-primary gap-1 px-1 text-center">
+                      <div className="w-7 h-7 rounded-full bg-vcamp-primary/10 border border-vcamp-primary/20 flex items-center justify-center font-extrabold text-[11px] text-vcamp-primary">
+                        {char.name
+                          .split(/\s+/)
+                          .map((w) => w[0])
+                          .join('')
+                          .slice(0, 2)
+                          .toUpperCase()}
+                      </div>
+                      <span className="text-[8px] font-bold uppercase tracking-wider text-vcamp-muted">
+                        {char.kind === 'glb' ? '3D Rig' : 'Bot'}
+                      </span>
                     </div>
                   )}
                 </div>
@@ -169,7 +178,7 @@ export const EmployeeAvatarTab: React.FC = () => {
                     )}
                   </div>
                   <p className="text-[11px] text-vcamp-primary font-medium">{char.subtitle}</p>
-                  <p className="text-[11px] text-vcamp-muted leading-relaxed line-clamp-2">
+                  <p className="text-[11px] text-vcamp-muted leading-relaxed">
                     {char.description}
                   </p>
                 </div>

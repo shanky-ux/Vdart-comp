@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from ..database import get_db
-from ..models.user import Employee, EmployeeRole, AuditLog
+from ..models.user import Employee, EmployeeRole, EmployeeSession, AuditLog
 from ..schemas.employee import EmployeeResponse, EmployeeUpdate, AdminResetPasswordRequest
 from ..schemas.auth import AdminCreateEmployeeRequest
 from ..auth.security import hash_password
@@ -112,6 +112,8 @@ def update_employee(
     emp = db.query(Employee).filter(Employee.id == employee_id).first()
     if not emp:
         raise HTTPException(status_code=404, detail="Employee not found")
+    if emp.role == EmployeeRole.SUPER_ADMIN and current_employee.role != EmployeeRole.SUPER_ADMIN:
+        raise HTTPException(status_code=403, detail="Only Super Admins can modify a Super Admin account")
 
     if update_data.full_name is not None:
         emp.full_name = update_data.full_name
@@ -146,7 +148,14 @@ def update_employee(
     if update_data.is_active is not None:
         if current_employee.role not in [EmployeeRole.ADMIN, EmployeeRole.SUPER_ADMIN]:
             raise HTTPException(status_code=403, detail="Only Admins can toggle account active status")
+        if emp.id == current_employee.id and update_data.is_active is False:
+            raise HTTPException(status_code=400, detail="Cannot deactivate your own active account")
         emp.is_active = update_data.is_active
+        if update_data.is_active is False:
+            db.query(EmployeeSession).filter(
+                EmployeeSession.employee_id == emp.id,
+                EmployeeSession.is_revoked == False,
+            ).update({"is_revoked": True})
 
     db.commit()
     db.refresh(emp)
@@ -168,6 +177,10 @@ def admin_reset_employee_password(
         raise HTTPException(status_code=403, detail="Only Super Admins can reset another Super Admin password")
 
     emp.hashed_password = hash_password(payload.new_password)
+    db.query(EmployeeSession).filter(
+        EmployeeSession.employee_id == employee_id,
+        EmployeeSession.is_revoked == False,
+    ).update({"is_revoked": True})
     db.add(
         AuditLog(
             employee_id=current_employee.id,
@@ -187,6 +200,8 @@ def delete_employee(
     emp = db.query(Employee).filter(Employee.id == employee_id).first()
     if not emp:
         raise HTTPException(status_code=404, detail="Employee not found")
+    if emp.id == current_employee.id:
+        raise HTTPException(status_code=400, detail="Cannot delete your own active account")
     
     db.delete(emp)
     audit = AuditLog(

@@ -102,7 +102,9 @@ export const EmployeePortalModule: React.FC<EmployeePortalModuleProps> = ({
         try {
           const ot = await apiClient.get<any>('/attendance/my-ot');
           setOtInfo(ot);
-        } catch {}
+        } catch (otErr: any) {
+          console.warn('Unable to load overtime summary:', otErr?.message || otErr);
+        }
       } catch (err: any) {
         setError(err.message || 'Could not load companion preferences');
       } finally {

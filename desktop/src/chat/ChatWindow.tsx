@@ -30,6 +30,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ style, className, embedd
     setIsChatOpen,
     aiModel,
     setAiModel,
+    companionNickname,
     setIsDashboardOpen,
     setActiveDashboardTab,
     characterDescriptors,
@@ -51,6 +52,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ style, className, embedd
 
   if (!embedded && !isChatOpen) return null;
 
+  const activeBadge =
+    state === 'thinking' || state === 'speaking' || state === 'listening' || state === 'confused'
+      ? state.toUpperCase()
+      : animState.activeState;
+
+  const displayNickname =
+    companionNickname && companionNickname !== 'VCamp' ? companionNickname : 'VCamp Assistant';
+
   const handleSaveConfig = () => {
     saveAIProvider(provider);
     setAiModel(tempModel);
@@ -65,24 +74,26 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ style, className, embedd
       }`}
     >
       {/* Header */}
-      <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-vcamp-border bg-white select-none">
-        <div className="flex items-center gap-2">
-          <span className="w-2.5 h-2.5 rounded-full bg-vcamp-primary inline-block" />
-          <span className="font-bold text-xs text-vcamp-text tracking-tight">
-            {useCompanionStore.getState().companionNickname === 'VCamp'
-              ? 'VCamp Assistant'
-              : useCompanionStore.getState().companionNickname}
+      <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-vcamp-border bg-white select-none shrink-0">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <span className="w-2.5 h-2.5 rounded-full bg-vcamp-primary inline-block shrink-0" />
+          <span className="font-bold text-xs text-vcamp-text tracking-tight truncate">
+            {displayNickname}
           </span>
-          <span className="text-[10px] px-2 py-0.5 rounded-full bg-vcamp-secondary text-vcamp-primary font-semibold uppercase">
-            {state}
+          <span
+            data-testid="chat-header-state"
+            className="text-[10px] px-2 py-0.5 rounded-full bg-vcamp-secondary text-vcamp-primary font-semibold uppercase shrink-0 whitespace-nowrap"
+          >
+            {activeBadge}
           </span>
         </div>
 
-        <div className="flex items-center gap-1 text-vcamp-muted">
+        <div className="flex items-center gap-1 text-vcamp-muted shrink-0">
           <button
             type="button"
             onClick={() => setShowActionsPanel((prev) => !prev)}
             data-testid="chat-actions-toggle"
+            aria-label="Toggle character actions"
             className={`p-1.5 rounded-lg transition-colors ${
               showActionsPanel
                 ? 'bg-vcamp-primary text-white'
@@ -99,6 +110,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ style, className, embedd
               setTempModel(aiModel);
               setShowAiConfigModal(true);
             }}
+            aria-label="AI Engine Mode"
             className="p-1.5 hover:text-vcamp-primary hover:bg-vcamp-secondary rounded-lg transition-colors"
             title="AI Engine Mode"
           >
@@ -112,6 +124,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ style, className, embedd
                 setActiveDashboardTab('companion');
                 setIsDashboardOpen(true);
               }}
+              aria-label="Open My Companion"
               className="p-1.5 hover:text-vcamp-primary hover:bg-vcamp-secondary rounded-lg transition-colors"
               title="Open My Companion"
             >
@@ -122,6 +135,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ style, className, embedd
           <button
             type="button"
             onClick={clearMessages}
+            aria-label="Clear Conversation"
             className="p-1.5 hover:text-vcamp-error hover:bg-red-50 rounded-lg transition-colors"
             title="Clear Conversation"
           >
@@ -132,6 +146,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ style, className, embedd
             <button
               type="button"
               onClick={() => setIsChatOpen(false)}
+              aria-label="Collapse Chat"
               className="p-1.5 hover:text-vcamp-text hover:bg-slate-100 rounded-lg transition-colors"
               title="Collapse Chat"
             >
@@ -148,7 +163,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ style, className, embedd
             <Cpu className="w-4 h-4 text-vcamp-primary" /> VCamp AI Engine
           </h3>
 
-          <div className="space-y-2 text-xs">
+          <div className="space-y-2.5 text-xs">
             <div>
               <label className="block font-semibold text-vcamp-text mb-1">Provider</label>
               <select
@@ -172,16 +187,13 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ style, className, embedd
             </div>
 
             {provider !== 'offline' && (
-              <div>
-                <label className="block font-semibold text-vcamp-text mb-1">Model</label>
-                <input
-                  type="text"
-                  value={tempModel}
-                  onChange={(e) => setTempModel(e.target.value)}
-                  className="w-full bg-white border border-vcamp-border rounded-lg p-2 text-vcamp-text outline-none focus:border-vcamp-primary"
-                />
-                <p className="mt-1 text-[10px] text-vcamp-muted">
-                  AI authentication and inference run securely on the VCamp backend.
+              <div className="p-2.5 rounded-lg bg-slate-50 border border-vcamp-border space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-vcamp-text">Hosted Model</span>
+                  <span className="font-mono text-[11px] text-vcamp-primary">{tempModel}</span>
+                </div>
+                <p className="text-[10px] text-vcamp-muted leading-relaxed">
+                  AI authentication and inference run securely on the VCamp backend with rate limiting.
                 </p>
               </div>
             )}
@@ -207,21 +219,28 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ style, className, embedd
       )}
 
       {showActionsPanel && (
-        <div className="p-2 bg-slate-50 border-b border-vcamp-border space-y-1.5 shrink-0">
+        <div className="p-2.5 bg-slate-50 border-b border-vcamp-border space-y-1.5 shrink-0 max-h-[144px] overflow-y-auto">
           <div className="flex items-center justify-between text-[10px] font-semibold text-vcamp-muted px-0.5">
-            <span>CHARACTER ACTIONS (3-4s)</span>
-            <span className="text-vcamp-primary font-mono">{animState.activeState}</span>
+            <span>CHARACTER ACTIONS</span>
+            <div className="flex items-center gap-2">
+              <span className="text-vcamp-primary font-mono">{animState.activeState}</span>
+              <button
+                type="button"
+                onClick={() => setShowActionsPanel(false)}
+                className="text-[10px] text-vcamp-muted hover:text-vcamp-primary underline"
+              >
+                Hide
+              </button>
+            </div>
           </div>
-          <div className="max-h-24 overflow-y-auto pr-0.5">
-            <ActionControlsPanel
-              compact
-              activeState={animState.activeState}
-              descriptors={selectedCharacterId !== 'vcamp_robot' ? characterDescriptors : []}
-              onSelectAction={(_state, actionKey) =>
-                playAction(actionKey, { source: 'studio', loopOverride: 'auto' })
-              }
-            />
-          </div>
+          <ActionControlsPanel
+            compact
+            activeState={animState.activeState}
+            descriptors={selectedCharacterId !== 'vcamp_robot' ? characterDescriptors : []}
+            onSelectAction={(_state, actionKey) =>
+              playAction(actionKey, { source: 'studio', loopOverride: 'auto' })
+            }
+          />
         </div>
       )}
 

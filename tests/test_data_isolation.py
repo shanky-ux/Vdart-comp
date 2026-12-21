@@ -11,11 +11,12 @@ Tests:
 8. Admin prohibited from accessing individual employee private messages
 """
 
+import os
 import sys
 import uuid
 import httpx
 
-BASE_URL = "http://127.0.0.1:8000/api"
+BASE_URL = os.getenv("VCAMP_TEST_API_URL", "http://127.0.0.1:8000/api")
 
 def print_test(name, passed, detail=""):
     status = "✅ PASS" if passed else "❌ FAIL"
@@ -123,11 +124,18 @@ def run_tests():
     )
 
     # 11. RBAC: Super Admin login & organization aggregate view
-    admin_login = client.post("/auth/login", json={
-        "login": "admin@vcamp.ai",
-        "password": "Admin@12345"
-    })
-    print_test("Super Admin Login", admin_login.status_code == 200)
+    admin_login = None
+    admin_passwords = [
+        p for p in [os.getenv("VCAMP_DEMO_ADMIN_PASSWORD"), "admin123", "Admin@12345"] if p
+    ]
+    for pwd in admin_passwords:
+        admin_login = client.post("/auth/login", json={
+            "login": "admin@vcamp.ai",
+            "password": pwd
+        })
+        if admin_login.status_code == 200:
+            break
+    print_test("Super Admin Login", admin_login is not None and admin_login.status_code == 200)
     admin_token = admin_login.json()["access_token"]
     admin_headers = {"Authorization": f"Bearer {admin_token}"}
 

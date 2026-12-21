@@ -54,6 +54,7 @@ class ApiClient {
   private token: string | null = null;
   private connectionStatus: ConnectionStatus = 'connecting';
   private tokenHydrated = false;
+  private routeCooldowns = new Map<string, number>();
 
   constructor() {
     // Purge any legacy plaintext JWT previously written to localStorage
@@ -190,7 +191,7 @@ class ApiClient {
         reachable: false,
         status: 'offline',
         latencyMs: Math.round(performance.now() - started),
-        message: 'Unable to reach cloud backend (https://vdart-comp.onrender.com).',
+        message: `Unable to reach backend (${this.getOriginUrl()}).`,
       };
     } finally {
       clearTimeout(timer);
@@ -209,6 +210,15 @@ class ApiClient {
     }
 
     const base = this.getBaseUrl();
+    const routeKey = endpoint.split('?')[0];
+    const cooldownUntil = this.routeCooldowns.get(routeKey) || 0;
+    if (Date.now() < cooldownUntil) {
+      const waitSec = Math.max(1, Math.ceil((cooldownUntil - Date.now()) / 1000));
+      const rateErr = new Error(`Safe rate limit active for ${routeKey}. Please wait ${waitSec}s before retrying.`);
+      (rateErr as any).status = 429;
+      (rateErr as any).retryAfterSeconds = waitSec;
+      throw rateErr;
+    }
     const url = `${base}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
     const method = (options.method || 'GET').toUpperCase();
     const isLongRoute =
@@ -245,15 +255,20 @@ class ApiClient {
         }
 
         if (response.status === 429) {
-          const retryAfter = response.headers.get('Retry-After');
+          const retryAfterRaw = response.headers.get('Retry-After');
+          const retrySec = Math.max(1, Math.min(Number.parseInt(retryAfterRaw || '15', 10) || 15, 120));
+          this.routeCooldowns.set(routeKey, Date.now() + retrySec * 1000);
           let detail = '';
           try {
             const d = await response.json();
             detail = d.detail || '';
           } catch {}
-          throw new Error(
-            detail || `Rate limit exceeded. Retry in ${retryAfter ? `${retryAfter}s` : 'a moment'}.`
+          const rateErr = new Error(
+            detail || `Rate limit exceeded. Retry in ${retrySec}s.`
           );
+          (rateErr as any).status = 429;
+          (rateErr as any).retryAfterSeconds = retrySec;
+          throw rateErr;
         }
 
         if (!response.ok) {

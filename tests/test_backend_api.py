@@ -4,9 +4,11 @@ Runs directly against FastAPI route handlers, Pydantic schemas, SQLAlchemy SQLit
 Argon2id + JWT authentication guards, and scikit-learn sentiment evaluation without
 requiring socketpair creation.
 """
+import asyncio
 import os
 import sys
 import tempfile
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from fastapi import HTTPException
@@ -24,21 +26,19 @@ sys.path.insert(0, str(BACKEND_DIR))
 from app.auth.dependencies import get_current_employee, require_admin  # noqa: E402
 from app.database import SessionLocal  # noqa: E402
 from app.main import init_db  # noqa: E402
-from app.routers import auth, companion, conversations, evaluation, sentiment, system  # noqa: E402
+from app.routers import auth, companion, conversations, employees, evaluation, reminders, sentiment, system  # noqa: E402
 from app.schemas.auth import RegisterRequest  # noqa: E402
 from app.schemas.companion import CompanionProfileUpdate  # noqa: E402
 from app.schemas.conversation import ChatRequest  # noqa: E402
+from app.schemas.employee import AdminResetPasswordRequest, EmployeeUpdate  # noqa: E402
 from app.schemas.evaluation import EvaluationRunRequest  # noqa: E402
+from app.schemas.reminder import ReminderCreate, ReminderResponse, ReminderUpdate  # noqa: E402
 from app.schemas.sentiment import SentimentAnalyzeRequest  # noqa: E402
 
 
 def drive_sync(coro):
-    """Step an async coroutine without socketpair/event-loop allocation when non-blocking."""
-    try:
-        coro.send(None)
-        raise AssertionError("Unexpected suspension in offline verification")
-    except StopIteration as stop:
-        return stop.value
+    """Execute async route/service coroutine in a managed asyncio event loop."""
+    return asyncio.run(coro)
 
 
 def run_all():
@@ -192,6 +192,51 @@ def run_all():
         assert bkp["backup_file"].endswith(".db")
         exp = system.export_personal_data(current_employee=emp1, db=db)
         assert exp["employee"]["email"] == "emp1@example.com"
+
+        # 10. Reminders completion + priority & Security regressions (session revocation + RBAC guards)
+        rem = reminders.create_reminder(
+            ReminderCreate(title="Weekly check-in", due_time=datetime.utcnow() + timedelta(hours=1), priority="high"),
+            current_employee=emp1,
+            db=db,
+        )
+        assert rem.priority == "high"
+        rem_res = ReminderResponse.model_validate(rem)
+        assert rem_res.is_completed is False
+        rem_done = reminders.update_reminder(
+            rem.id,
+            ReminderUpdate(is_completed=True),
+            current_employee=emp1,
+            db=db,
+        )
+        assert rem_done.status == "completed"
+        assert ReminderResponse.model_validate(rem_done).is_completed is True
+
+        # Admin reset password must revoke existing employee tokens immediately
+        employees.admin_reset_employee_password(
+            emp2.id,
+            AdminResetPasswordRequest(new_password="RotatedStrongPassword@99"),
+            current_employee=admin_emp,
+            db=db,
+        )
+        revoked_ok = False
+        try:
+            get_current_employee(token=r3.access_token, db=db)
+        except HTTPException as exc:
+            revoked_ok = exc.status_code == 401
+        assert revoked_ok, "Old JWT must be rejected immediately after admin password reset"
+
+        # Super Admin cannot deactivate own active account
+        self_deactivate_blocked = False
+        try:
+            employees.update_employee(
+                admin_emp.id,
+                EmployeeUpdate(is_active=False),
+                current_employee=admin_emp,
+                db=db,
+            )
+        except HTTPException as exc:
+            self_deactivate_blocked = exc.status_code == 400
+        assert self_deactivate_blocked
 
         print("ALL BACKEND API, SECURITY, CONSENT, HR PRIVACY & SENTIMENT TESTS PASSED!")
     finally:

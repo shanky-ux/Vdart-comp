@@ -34,7 +34,8 @@ def create_reminder(
         title=reminder_in.title,
         description=reminder_in.description,
         due_time=reminder_in.due_time,
-        status="pending"
+        status="pending",
+        priority=reminder_in.priority,
     )
     db.add(rem)
     db.commit()
@@ -66,8 +67,12 @@ def update_reminder(
         rem.description = update_data.description
     if update_data.due_time is not None:
         rem.due_time = update_data.due_time
-    if update_data.status is not None:
+    if update_data.is_completed is not None:
+        rem.status = "completed" if update_data.is_completed else "pending"
+    elif update_data.status is not None:
         rem.status = update_data.status
+    if update_data.priority is not None:
+        rem.priority = update_data.priority
     if update_data.snooze_minutes:
         rem.due_time = datetime.utcnow() + timedelta(minutes=update_data.snooze_minutes)
         rem.status = "snoozed"

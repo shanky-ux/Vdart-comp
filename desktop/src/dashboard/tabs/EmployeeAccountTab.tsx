@@ -66,7 +66,9 @@ export const EmployeeAccountTab: React.FC = () => {
       ]);
       setDeviceInfo(res);
       if (ot) setOtInfo(ot);
-    } catch {}
+    } catch (err: any) {
+      setError((prev) => prev || err?.message || 'Unable to load workstation device status.');
+    }
   };
 
   useEffect(() => {

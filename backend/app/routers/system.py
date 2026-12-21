@@ -13,6 +13,7 @@ from ..models.sentiment import SentimentPrediction, QuestionInteraction
 from ..models.reminder import Reminder
 from ..auth.dependencies import get_current_employee, require_admin
 from ..config import settings
+from ..middleware.rate_limiter import rate_limiter
 
 router = APIRouter(prefix="/system", tags=["System & Diagnostics"])
 
@@ -161,3 +162,33 @@ def get_question_bank(
             return {"total": len(questions), "questions": questions[:limit]}
     except Exception:
         return {"questions": []}
+
+
+@router.get("/rate-limits")
+async def get_rate_limit_settings(
+    current_employee: Employee = Depends(get_current_employee),
+):
+    """Report active safe rate-limit policies and distributed backend status without exposing secrets."""
+    backend_info = await rate_limiter.backend_status()
+    return {
+        "safe_options": {
+            "enabled": settings.RATE_LIMIT_ENABLED,
+            "window_seconds": settings.RATE_LIMIT_WINDOW_SECONDS,
+            "retry_after_cap_seconds": settings.RATE_LIMIT_RETRY_AFTER_CAP,
+            "fail_open": settings.RATE_LIMIT_FAIL_OPEN,
+            "exempt_localhost": settings.RATE_LIMIT_EXEMPT_LOCALHOST,
+            "health_exempt": True,
+        },
+        "policies": {
+            "login_per_ip": settings.RATE_LIMIT_LOGIN,
+            "register_per_ip": settings.RATE_LIMIT_REGISTER,
+            "ai_chat_per_user": settings.RATE_LIMIT_AI_CHAT,
+            "sentiment_per_user": settings.RATE_LIMIT_SENTIMENT,
+            "questions_per_user": settings.RATE_LIMIT_QUESTIONS,
+            "polling_per_user": settings.RATE_LIMIT_POLLING,
+            "audio_per_user": settings.RATE_LIMIT_AUDIO,
+            "uploads_per_user": settings.RATE_LIMIT_UPLOADS,
+            "general_per_user": settings.RATE_LIMIT_GENERAL,
+        },
+        "backend": backend_info,
+    }

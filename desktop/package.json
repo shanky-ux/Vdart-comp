@@ -46,7 +46,9 @@
     "electronLanguages": [
       "en-US"
     ],
-    "compression": "normal",
+    "afterPack": "./electron/afterPack.cjs",
+    "compression": "maximum",
+    "asar": true,
     "directories": {
       "buildResources": "build",
       "output": "dist-electron"
@@ -56,6 +58,8 @@
       "electron/**/*",
       "!electron/backendManager.cjs",
       "!node_modules/**/*",
+      "!**/*.map",
+      "!**/*.d.ts",
       "!**/.env*",
       "!**/*.db*"
     ],

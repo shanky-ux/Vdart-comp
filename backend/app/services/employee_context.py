@@ -7,6 +7,7 @@ from ..models.conversation import Message, UserMemory
 from ..models.question import EmployeeConversationContext, GeneratedQuestion
 from ..models.sentiment import QuestionInteraction, SentimentPrediction
 from ..models.user import Employee
+from ..logging_config import logger
 from .question_similarity import extract_content_tokens
 
 
@@ -17,8 +18,8 @@ def _parse_json_list(raw: Optional[str]) -> List[str]:
         parsed = json.loads(raw)
         if isinstance(parsed, list):
             return [str(x) for x in parsed if x]
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Ignoring malformed context JSON list (%s)", type(exc).__name__)
     return []
 
 

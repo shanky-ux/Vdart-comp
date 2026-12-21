@@ -16,6 +16,7 @@ const API_BASE_URL =
 
 class DashboardApiClient {
   private token: string | null = null;
+  private routeCooldowns = new Map<string, number>();
 
   constructor() {
     this.token = localStorage.getItem('vcamp_dashboard_token');
@@ -53,6 +54,16 @@ class DashboardApiClient {
       headers['Authorization'] = `Bearer ${token}`;
     }
 
+    const routeKey = endpoint.split('?')[0];
+    const cooldownUntil = this.routeCooldowns.get(routeKey) || 0;
+    if (Date.now() < cooldownUntil) {
+      const waitSec = Math.max(1, Math.ceil((cooldownUntil - Date.now()) / 1000));
+      const err = new Error(`Safe rate limit active for ${routeKey}. Please wait ${waitSec}s before retrying.`);
+      (err as any).status = 429;
+      (err as any).retryAfterSeconds = waitSec;
+      throw err;
+    }
+
     const url = `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
     let response: Response;
     try {
@@ -70,15 +81,20 @@ class DashboardApiClient {
     }
 
     if (response.status === 429) {
-      const retryAfter = response.headers.get('Retry-After');
+      const retryAfterRaw = response.headers.get('Retry-After');
+      const retrySec = Math.max(1, Math.min(Number.parseInt(retryAfterRaw || '15', 10) || 15, 120));
+      this.routeCooldowns.set(routeKey, Date.now() + retrySec * 1000);
       let detail = '';
       try {
         const d = await response.json();
         detail = d.detail || '';
       } catch {}
-      throw new Error(
-        detail || `Rate limit exceeded. Please wait ${retryAfter ? `${retryAfter}s` : 'a moment'} before retrying.`
+      const rateErr = new Error(
+        detail || `Rate limit exceeded. Please wait ${retrySec}s before retrying.`
       );
+      (rateErr as any).status = 429;
+      (rateErr as any).retryAfterSeconds = retrySec;
+      throw rateErr;
     }
 
     if (!response.ok) {
@@ -137,6 +153,16 @@ class DashboardApiClient {
     const headers: Record<string, string> = {};
     if (token) {
       headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    const routeKey = endpoint.split('?')[0];
+    const cooldownUntil = this.routeCooldowns.get(routeKey) || 0;
+    if (Date.now() < cooldownUntil) {
+      const waitSec = Math.max(1, Math.ceil((cooldownUntil - Date.now()) / 1000));
+      const err = new Error(`Safe rate limit active for ${routeKey}. Please wait ${waitSec}s before retrying.`);
+      (err as any).status = 429;
+      (err as any).retryAfterSeconds = waitSec;
+      throw err;
     }
 
     const url = `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
