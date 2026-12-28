@@ -133,6 +133,10 @@ Chatbot reminders are parsed client-side from natural language in `desktop/src/s
 - The assistant confirms it in chat (`Reminder set: "<title>" at HH:MM`) instead of replying with a generic greeting.
 - The desktop reminder background check polls every 2 seconds (`ReminderService.startBackgroundCheck`) and fires an OS notification, robot attentive wave, and spoken announcement at the due time (`triggerReminderAlert` in `desktop/src/services/reminderService.ts`).
 
+## Avatar actions
+
+Desktop GLB avatars (`sheru_bhai`, `Athletic_women`, `Athletic_man`) show only the action buttons they have skeletal animations for; actions without a valid clip render disabled. `VCamp Robot` is procedural and has no GLB animations, so it shows a notice instead of action buttons in the chat window (`desktop/src/chat/ChatWindow.tsx`), Avatar tab (`desktop/src/dashboard/tabs/EmployeeAvatarTab.tsx`), and Companion Control Panel (`desktop/src/components/CompanionActionPanel.tsx`). When the selected avatar changes, old action data is cleared (`desktop/src/stores/companionStore.ts` resets `characterDescriptors` and `animationController` descriptors), so the Robot never displays the previous avatar's actions.
+
 ---
 
 ## Custom AI Server Integration
