@@ -73,7 +73,9 @@ export const CHARACTER_REGISTRY: CharacterDefinition[] = [
     baseModelPath: '/characters/Athletic_women/Athletic_man.glb',
     animationSources: ATHLETIC_WOMEN_ANIMATIONS,
     defaultTransform: {
-      scale: 1.52,
+      // Scale set so rendered height matches Sheru Bhai (2.15 default scale).
+      // One place to adjust avatar size; do not change Sheru Bhai's scale.
+      scale: 1.80,
       rotationYDeg: 0,
       positionY: -1.1,
     },
@@ -99,7 +101,9 @@ export const CHARACTER_REGISTRY: CharacterDefinition[] = [
     baseModelPath: '/characters/Athletic_man/Athletic_man.glb',
     animationSources: ATHLETIC_MAN_ANIMATIONS,
     defaultTransform: {
-      scale: 1.24,
+      // Scale set so rendered height matches Sheru Bhai (2.15 default scale).
+      // One place to adjust avatar size; do not change Sheru Bhai's scale.
+      scale: 1.80,
       rotationYDeg: 0,
       positionY: -1.1,
     },

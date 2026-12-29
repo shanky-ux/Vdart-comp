@@ -141,6 +141,8 @@ Action clips for `athletic_women` and `athletic_man` load on demand the first ti
 
 Avatar depth scaling never shrinks below normal size. A negative depth value (`vcamp_robot_z`, changed by Jump Backward/Move Up and persisted to localStorage) moves the character away in Z without reducing its on-screen size (`GlbCharacterModel.tsx` and `CompanionModel.tsx` clamp depth scaling at `1.0` instead of `0.62`). Positive depth still scales the character up when closer. This keeps Sheru Bhai, both athletic avatars, and the Robot at a consistent visible size, and feet stay planted at ground level regardless of depth.
 
+Athletic avatars (`athletic_man`, `athletic_women`) are scaled to match Sheru Bhai's visible height (`defaultTransform.scale` in `desktop/src/characters/characterRegistry.ts` — one place each; Sheru Bhai's scale is unchanged). A saved per-character `scale` in `localStorage` (`vcamp_character_settings`, key `characterSettings.<id>.scale`) overrides this default if present; clear that entry to restore the codified default.
+
 ---
 
 ## Custom AI Server Integration
