@@ -139,6 +139,8 @@ Desktop GLB avatars (`sheru_bhai`, `Athletic_women`, `Athletic_man`) show only t
 
 Action clips for `athletic_women` and `athletic_man` load on demand the first time their button is clicked. While a clip loads, the current animation keeps playing; once loaded, the clicked action plays. A nonce guard ensures that if several buttons are clicked quickly, only the last click plays, and a failed clip load falls back safely without getting stuck. This fixes wrong animations playing on the first click of an action.
 
+Avatar depth scaling never shrinks below normal size. A negative depth value (`vcamp_robot_z`, changed by Jump Backward/Move Up and persisted to localStorage) moves the character away in Z without reducing its on-screen size (`GlbCharacterModel.tsx` and `CompanionModel.tsx` clamp depth scaling at `1.0` instead of `0.62`). Positive depth still scales the character up when closer. This keeps Sheru Bhai, both athletic avatars, and the Robot at a consistent visible size, and feet stay planted at ground level regardless of depth.
+
 ---
 
 ## Custom AI Server Integration

@@ -370,7 +370,8 @@ export const GlbCharacterModel: React.FC<GlbCharacterModelProps> = ({
     const userScale = scaleOverride ?? storeSettings?.scale ?? 1.0;
     const baseScale = characterDef.defaultTransform.scale * userScale * idleBreathScale;
     const targetZ = enableDesktopTransform ? robotZ || 0 : 0;
-    const depthScale = enableDesktopTransform ? Math.max(0.62, 1.0 + targetZ * 0.22) : 1.0;
+    // Never shrink below normal size; depth only scales up when closer (positive Z).
+    const depthScale = enableDesktopTransform ? Math.max(1.0, 1.0 + targetZ * 0.22) : 1.0;
     const finalScale = baseScale * depthScale;
 
     rootGroupRef.current.scale.set(

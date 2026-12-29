@@ -607,8 +607,9 @@ export const CompanionModel: React.FC<CompanionModelProps> = ({ pointerPosition 
     const targetZ = robotZ || 0;
     groupRef.current.position.z = THREE.MathUtils.lerp(groupRef.current.position.z, targetZ, lerpSpeed);
 
-    // Dynamic Depth Perspective Scaling: organic depth scaling simulates 3D camera focal distance
-    const depthScale = Math.max(0.62, 1.0 + targetZ * 0.22);
+    // Dynamic Depth Perspective Scaling: organic depth scaling simulates 3D camera focal distance.
+    // Never shrink below normal size; depth only scales up when closer (positive Z).
+    const depthScale = Math.max(1.0, 1.0 + targetZ * 0.22);
     groupRef.current.scale.set(
       THREE.MathUtils.lerp(groupRef.current.scale.x, depthScale, lerpSpeed),
       THREE.MathUtils.lerp(groupRef.current.scale.y, depthScale, lerpSpeed),
