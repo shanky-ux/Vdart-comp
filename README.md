@@ -137,6 +137,8 @@ Chatbot reminders are parsed client-side from natural language in `desktop/src/s
 
 Desktop GLB avatars (`sheru_bhai`, `Athletic_women`, `Athletic_man`) show only the action buttons they have skeletal animations for; actions without a valid clip render disabled. `VCamp Robot` is procedural and has no GLB animations, so it shows a notice instead of action buttons in the chat window (`desktop/src/chat/ChatWindow.tsx`), Avatar tab (`desktop/src/dashboard/tabs/EmployeeAvatarTab.tsx`), and Companion Control Panel (`desktop/src/components/CompanionActionPanel.tsx`). When the selected avatar changes, old action data is cleared (`desktop/src/stores/companionStore.ts` resets `characterDescriptors` and `animationController` descriptors), so the Robot never displays the previous avatar's actions.
 
+Action clips for `athletic_women` and `athletic_man` load on demand the first time their button is clicked. While a clip loads, the current animation keeps playing; once loaded, the clicked action plays. A nonce guard ensures that if several buttons are clicked quickly, only the last click plays, and a failed clip load falls back safely without getting stuck. This fixes wrong animations playing on the first click of an action.
+
 ---
 
 ## Custom AI Server Integration

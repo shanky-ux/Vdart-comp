@@ -160,18 +160,27 @@ export const GlbCharacterModel: React.FC<GlbCharacterModelProps> = ({
 
     const targetState = ctrlState.activeState;
     let nextAction = actionsRef.current[targetState];
-    if (!nextAction && bundle && (characterDef.animationSources || []).some((s) => s.stateHint === targetState)) {
+    const hasSource =
+      bundle && (characterDef.animationSources || []).some((s) => s.stateHint === targetState);
+
+    // Clip not bound yet: load it on demand, keep the current animation while it loads,
+    // then play the clicked clip. The nonce guard on resolution ensures only the last
+    // click plays when several buttons are clicked quickly. A failed load returns
+    // safely below instead of getting stuck or playing a wrong animation.
+    if (!nextAction && hasSource) {
       void ensureCharacterStateClip(characterDef, bundle, targetState).then((clip) => {
         const curMixer = mixerRef.current;
-        if (!clip || !curMixer) return;
+        if (!clip || !curMixer) return; // load failed: safe fallback, not stuck
         if (!actionsRef.current[targetState]) {
           actionsRef.current[targetState] = curMixer.clipAction(clip);
         }
         const latest = animationController.getState();
         if (latest.activeState === targetState && latest.nonce === ctrlState.nonce) {
-          applyAnimationState(latest);
+          applyAnimationState(latest); // plays the clicked clip
         }
+        // else: a newer click superseded this one → only the last click plays
       });
+      return;
     }
     if (!nextAction) {
       if (targetState === 'TALK_GESTURE') {
