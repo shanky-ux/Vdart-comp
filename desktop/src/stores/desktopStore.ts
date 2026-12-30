@@ -87,13 +87,15 @@ export interface DesktopCompanionSettings {
 }
 
 const SETTINGS_KEY = 'vcamp_desktop_companion_settings';
+// One-time migration marker: once flipped, users who re-enable autonomous movement keep that choice.
+const AUTONOMOUS_MIGRATION_KEY = 'vcamp_autonomous_migration_v1';
 
 export const DEFAULT_DESKTOP_SETTINGS: DesktopCompanionSettings = {
   alwaysOnTop: true,
   passiveClickThrough: false,
   startWithWindows: false,
   startMinimized: false,
-  autonomousEnabled: true,
+  autonomousEnabled: false,
   behaviorFrequency: 5,
   walkSpeed: 110,
   runSpeed: 260,
@@ -110,7 +112,19 @@ function loadPersistedSettings(): DesktopCompanionSettings {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (raw) {
-      return { ...DEFAULT_DESKTOP_SETTINGS, ...JSON.parse(raw) };
+      const saved = { ...DEFAULT_DESKTOP_SETTINGS, ...JSON.parse(raw) };
+      // One-time migration: existing users who had autonomous movement on get it turned off.
+      // After this runs, anyone who turns it back on keeps that choice.
+      if (saved.autonomousEnabled && !localStorage.getItem(AUTONOMOUS_MIGRATION_KEY)) {
+        saved.autonomousEnabled = false;
+        try {
+          localStorage.setItem(SETTINGS_KEY, JSON.stringify(saved));
+        } catch {}
+        try {
+          localStorage.setItem(AUTONOMOUS_MIGRATION_KEY, '1');
+        } catch {}
+      }
+      return saved;
     }
   } catch {}
   return { ...DEFAULT_DESKTOP_SETTINGS };

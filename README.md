@@ -143,6 +143,10 @@ Avatar depth scaling never shrinks below normal size. A negative depth value (`v
 
 Athletic avatars are scaled to match Sheru Bhai's visible height (`defaultTransform.scale` in `desktop/src/characters/characterRegistry.ts` — one place each; Sheru Bhai's scale is unchanged). `athletic_man` uses `~1.22` (its skeleton is ~1.76 m tall vs Sheru's ~1.0 m; the earlier `1.80` cropped its head on desktop and in the My Companion / Avatar previews). `athletic_women` stays at `1.80`. Both render at about Sheru Bhai's height (~2.15 m) with feet planted and the full body in frame, including while jumping and dancing. A saved per-character `scale` in `localStorage` (`vcamp_character_settings`, key `characterSettings.<id>.scale`) overrides this default if present; clear that entry to restore the codified default.
 
+## Companion idle behavior
+
+Automatic companion movement is off by default (`autonomousEnabled` in `desktop/src/stores/desktopStore.ts`). The companion stays idle where you put it and only moves or performs an action when you click a movement or action button. Reminder alerts and talking/reaction while chatting still work, and attendance/idle tracking are unaffected. Existing users who had autonomous movement on get it turned off once (migration marker `vcamp_autonomous_migration_v1`); after that, anyone who turns it back on keeps that choice.
+
 ---
 
 ## Custom AI Server Integration
