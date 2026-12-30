@@ -307,6 +307,8 @@ Build outputs are placed under `release/`:
 
 See [VCamp Windows Desktop Guide](docs/production/VCAMP_WINDOWS_DESKTOP_GUIDE.md) for DPAPI credential storage, auto-update manifest configuration, and code-signing notes.
 
+**Note on Auto-Start**: Windows login auto-start is configured for packaged builds (`app.isPackaged`) to register on first run while permanently respecting user overrides (not yet tested in a packaged build).
+
 ---
 
 ## Production Deployment (Vercel / Netlify + Render / AWS + Neon PostgreSQL)

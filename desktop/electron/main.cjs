@@ -977,6 +977,30 @@ app.whenReady().then(async () => {
   setupPowerAndSessionEvents();
 
   const cloudApiUrl = resolveCloudApiBaseUrl();
+
+  // Windows login auto-start (only in packaged production app, respecting user choice permanently)
+  if (app.isPackaged) {
+    try {
+      const loginSettings = app.getLoginItemSettings();
+      const autoStartInitialized = loadAppData('vcamp_auto_start_initialized');
+      if (!autoStartInitialized) {
+        if (!loginSettings.openAtLogin) {
+          app.setLoginItemSettings({
+            openAtLogin: true,
+            path: process.execPath,
+            args: [],
+          });
+        }
+        saveAppData('vcamp_auto_start_initialized', 'true');
+        logger.info(`Enabled Windows login auto-start on first packaged run (was openAtLogin=${loginSettings.openAtLogin}).`);
+      } else {
+        logger.info(`Windows login auto-start already initialized. openAtLogin=${loginSettings.openAtLogin}`);
+      }
+    } catch (err) {
+      logger.warn(`Failed to configure login item settings: ${err?.message || err}`);
+    }
+  }
+
   const startMinimized = process.argv.includes('--minimized');
   mainWindow = createMainWindow(cloudApiUrl, startMinimized);
   movementRunner = new NativeMovementRunner(() => mainWindow);
