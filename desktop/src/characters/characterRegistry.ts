@@ -102,8 +102,12 @@ export const CHARACTER_REGISTRY: CharacterDefinition[] = [
     animationSources: ATHLETIC_MAN_ANIMATIONS,
     defaultTransform: {
       // Scale set so rendered height matches Sheru Bhai (2.15 default scale).
+      // athletic_man's skeleton is ~1.76 m tall vs Sheru's ~1.0 m, so 1.80 (~3.17 m)
+      // cropped its head. ~1.22 brings it to ~2.15 m rendered height — same as the
+      // other avatars — while keeping feet planted and the full body in frame,
+      // including while jumping and dancing. athletic_women stays at 1.80.
       // One place to adjust avatar size; do not change Sheru Bhai's scale.
-      scale: 1.80,
+      scale: 1.22,
       rotationYDeg: 0,
       positionY: -1.1,
     },
