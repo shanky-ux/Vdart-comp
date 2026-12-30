@@ -147,6 +147,10 @@ Athletic avatars are scaled to match Sheru Bhai's visible height (`defaultTransf
 
 Automatic companion movement is off by default (`autonomousEnabled` in `desktop/src/stores/desktopStore.ts`). The companion stays idle where you put it and only moves or performs an action when you click a movement or action button. Reminder alerts and talking/reaction while chatting still work, and attendance/idle tracking are unaffected. Existing users who had autonomous movement on get it turned off once (migration marker `vcamp_autonomous_migration_v1`); after that, anyone who turns it back on keeps that choice.
 
+## Companion fade-out
+
+When the companion sits untouched for about 10 seconds with no cursor movement over it, it fades to 20% opacity (`desktop/src/components/CompanionOverlay.tsx`). Only clicking the avatar brings it back fully — hovering a faded avatar does not, and the first click only restores opacity without starting an action or a drag. While faded, the empty area passes clicks through to other apps; reminder alerts stay at full opacity. The fade pauses while chat or any panel/modal is open, and it never affects attendance or idle tracking.
+
 ---
 
 ## Custom AI Server Integration

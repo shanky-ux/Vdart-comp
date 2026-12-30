@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useState, useEffect, useCallback } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useCallback, useRef } from 'react';
 import { CompanionScene } from '../companion/CompanionScene';
 import { ChatWindow } from '../chat/ChatWindow';
 import { QuestionBubble } from '../companion/QuestionBubble';
@@ -88,6 +88,8 @@ export const CompanionOverlay: React.FC = () => {
   const { isAuthenticated, employee, checkAuth, logout } = useAuthStore();
 
   const [isHovered, setIsHovered] = useState(false);
+  const [isFaded, setIsFaded] = useState(false);
+  const fadeTimerRef = useRef<number | undefined>(undefined);
   const [activeAlert, setActiveAlert] = useState<ReminderItem | null>(null);
   const [isMinimalSettingsOpen, setIsMinimalSettingsOpen] = useState(false);
   const [isCompanionSettingsOpen, setIsCompanionSettingsOpen] = useState(false);
@@ -259,6 +261,45 @@ export const CompanionOverlay: React.FC = () => {
     };
   }, [isAuthenticated, employee?.id]);
 
+  // --- Fade-out feature ---
+  // After 10s with no cursor movement over the avatar, fade to 20% opacity.
+  // Only clicking the avatar restores (no action, no drag). While faded, the
+  // empty area clicks through to other apps; reminder alerts stay full opacity.
+  // Never fade while chat or any panel/modal is open.
+  const anyPanelOpen =
+    isChatOpen || isDashboardOpen || isActionPanelOpen || isCompanionSettingsOpen ||
+    isMinimalSettingsOpen || isCloseModalOpen || isRemindersOpen || isQuestionActive ||
+    Boolean(activeAlert);
+
+  const clearFadeTimer = useCallback(() => {
+    if (fadeTimerRef.current !== undefined) {
+      window.clearTimeout(fadeTimerRef.current);
+      fadeTimerRef.current = undefined;
+    }
+  }, []);
+
+  const startFadeTimer = useCallback(() => {
+    clearFadeTimer();
+    if (anyPanelOpen || isFaded) return;
+    fadeTimerRef.current = window.setTimeout(() => {
+      setIsFaded(true);
+    }, 10_000);
+  }, [anyPanelOpen, isFaded, clearFadeTimer]);
+
+  // Cursor movement over the avatar resets the fade timer; leaving stops it.
+  useEffect(() => {
+    clearFadeTimer();
+    startFadeTimer();
+  }, [isHovered, isChatOpen, isDashboardOpen, isActionPanelOpen, isCompanionSettingsOpen,
+    isMinimalSettingsOpen, isCloseModalOpen, isRemindersOpen, isQuestionActive,
+    activeAlert, isFaded, clearFadeTimer, startFadeTimer]);
+
+  useEffect(() => {
+    return () => {
+      clearFadeTimer();
+    };
+  }, [clearFadeTimer]);
+
   const handleToggleChat = () => {
     setContextMenuPos(null);
     setIsRemindersOpen(false);
@@ -284,6 +325,12 @@ export const CompanionOverlay: React.FC = () => {
   };
 
   const handleRobotClick = () => {
+    // While faded, clicking the avatar only restores full opacity — no action, no drag.
+    if (isFaded) {
+      clearFadeTimer();
+      setIsFaded(false);
+      return;
+    }
     if (isSpeaking) speechService.stop();
     if (isSleeping) {
       setIsSleeping(false);
@@ -465,7 +512,9 @@ export const CompanionOverlay: React.FC = () => {
   const renderRobotViewport = () => (
     <div
       style={{ width: `${dimensions.robotWidth}px`, height: `${dimensions.robotHeight}px` }}
-      className="relative shrink-0 flex items-center justify-center cursor-pointer select-none p-1"
+      className={`relative shrink-0 flex items-center justify-center select-none p-1 cursor-pointer ${
+        isFaded ? 'pointer-events-none' : ''
+      }`}
       onClick={handleRobotClick}
       onContextMenu={handleRobotContextMenu}
       title="Click to interact • Double-click for Actions • Right-click for menu"
@@ -532,8 +581,9 @@ export const CompanionOverlay: React.FC = () => {
       )}
 
       <CompanionScene
-        onRobotClick={handleRobotClick}
+        onRobotClick={isFaded ? handleRobotClick : undefined}
         onRobotDoubleClick={() => setIsActionPanelOpen((prev) => !prev)}
+        isFaded={isFaded}
       />
 
       <div className="absolute bottom-1 left-1/2 -translate-x-1/2 pointer-events-none z-30 whitespace-nowrap">

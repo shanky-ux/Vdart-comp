@@ -25,12 +25,15 @@ interface CompanionSceneProps {
   onRobotClick?: () => void;
   onRobotDoubleClick?: () => void;
   forceActive?: boolean;
+  /** When faded, only a tap restores the avatar — no action, no drag. */
+  isFaded?: boolean;
 }
 
 export const CompanionScene: React.FC<CompanionSceneProps> = ({
   onRobotClick,
   onRobotDoubleClick,
   forceActive = false,
+  isFaded = false,
 }) => {
   const {
     state,
@@ -65,12 +68,12 @@ export const CompanionScene: React.FC<CompanionSceneProps> = ({
     const y = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
     setPointer({ x, y });
 
-    if (dragRef.current && e.buttons === 1) {
-      const dist = Math.hypot(e.screenX - dragRef.current.startX, e.screenY - dragRef.current.startY);
-      if (dist > 4) {
-        desktopMovementService.startDrag();
-        dragRef.current = null;
-      }
+    // While faded, suppress drag entirely — the tap only restores the avatar.
+    if (isFaded || !(dragRef.current && e.buttons === 1)) return;
+    const dist = Math.hypot(e.screenX - dragRef.current.startX, e.screenY - dragRef.current.startY);
+    if (dist > 4) {
+      desktopMovementService.startDrag();
+      dragRef.current = null;
     }
   }, []);
 
@@ -135,13 +138,29 @@ export const CompanionScene: React.FC<CompanionSceneProps> = ({
     return <div className="relative w-full h-full select-none" />;
   }
 
+  const containerStyle: React.CSSProperties = {
+    opacity: isFaded ? 0.2 : 1,
+    transition: 'opacity 300ms',
+  };
+
   return (
     <div
-      className="relative w-full h-full cursor-grab active:cursor-grabbing select-none"
-      onPointerDown={handlePointerDown}
+      className="relative w-full h-full select-none cursor-grab active:cursor-grabbing pointer-events-auto"
+      style={containerStyle}
+      onPointerDown={(e) => {
+        // While faded: suppress drag start, but record the tap so a short click restores the avatar.
+        if (!isFaded) handlePointerDown(e);
+        else {
+          dragRef.current = { startX: e.screenX, startY: e.screenY, time: Date.now() };
+        }
+      }}
       onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
+      onPointerUp={(e) => {
+        // While faded, a short tap still reaches onRobotClick (restore), but drag is suppressed.
+        handlePointerUp(e);
+      }}
       onDoubleClick={(e) => {
+        if (isFaded) return;
         e.stopPropagation();
         onRobotDoubleClick?.();
       }}
